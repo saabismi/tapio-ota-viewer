@@ -39,3 +39,9 @@ void fragment() {
 	ALBEDO = texture(tex_1, t).rgb * w.x + texture(tex_2, t).rgb * w.y + texture(tex_3, t).rgb * w.z;
 	ROUGHNESS = 1.0;
 }
+
+
+//void light() {
+//	// Called for every pixel for every light affecting the material.
+//	// Uncomment to replace the default light processing function with this one.
+//}

@@ -11,6 +11,7 @@ config_version=5
 [application]
 
 config/name="Tapio-ota_viewer"
+run/main_scene="uid://do8e0w8porj0c"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 

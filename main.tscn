@@ -1,0 +1,46 @@
+[gd_scene format=3 uid="uid://do8e0w8porj0c"]
+
+[ext_resource type="Script" uid="uid://c4t1fv74wjl1u" path="res://scripts/tile_streamer.gd" id="1_ig7tw"]
+[ext_resource type="Material" uid="uid://dqk5itxtnxfrm" path="res://shaders/terrain_material.tres" id="2_0xm2m"]
+[ext_resource type="Script" uid="uid://bb8gohll45p6i" path="res://scripts/fly_camera.gd" id="3_h2yge"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_lquwl"]
+
+[sub_resource type="Sky" id="Sky_1bvp3"]
+sky_material = SubResource("ProceduralSkyMaterial_lquwl")
+
+[sub_resource type="Environment" id="Environment_0xm2m"]
+background_mode = 2
+sky = SubResource("Sky_1bvp3")
+reflected_light_source = 2
+fog_enabled = true
+fog_density = 0.0008
+
+[node name="main" type="Node3D" unique_id=1804629974]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=801308880]
+environment = SubResource("Environment_0xm2m")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=2095518100]
+transform = Transform3D(0.8660254, 0.38302222, -0.32139382, 0, 0.64278764, 0.76604444, 0.5, -0.66341394, 0.5566704, 0, 0, 0)
+shadow_enabled = true
+directional_shadow_max_distance = 400.0
+
+[node name="Tiles" type="Node3D" parent="." unique_id=126943241 node_paths=PackedStringArray("focus")]
+script = ExtResource("1_ig7tw")
+focus = NodePath("../Camera3D")
+radius = {
+"buildings": 500.0,
+"furniture": 1000.0,
+"paved": 1000.0,
+"terrain": 1000.0,
+"trees": 500.0,
+"unpaved": 1000.0,
+"water": 1000.0
+}
+terrain_material = ExtResource("2_0xm2m")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=388619708]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 80, 0)
+current = true
+script = ExtResource("3_h2yge")

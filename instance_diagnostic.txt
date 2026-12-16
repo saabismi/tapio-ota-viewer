@@ -1,0 +1,407 @@
+Instance diagnostic, 2026-12-16 08:45:36, file C:\Users\vsyvahuoko\Projektit\blender_projektit\tapio-ota.blend
+Scene unit scale: 1.0   (sizes below are in Blender units)
+Scanned 73212 instances in 0.3s
+
+==============================================================================
+trees: 72210 placements, 17 unique source mesh(es)
+==============================================================================
+
+[1] instance of a source object
+    owner helper: 'puut_helper', source object: 'DeciduousSapling2', mesh: 'tree.028'
+    placements: 17193
+    geometry: 134 faces, 158 vertices
+    local size: 3.75 x 4.82 x 4.61, z from -0.21 to 4.40
+    materials: BirchBark [alpha 1.00, render method DITHERED]; BirchBranchAtlas [alpha linked, render method BLENDED]
+    uv maps: UVMap   colour attributes: Color (CORNER/BYTE_COLOR), Color.001 (CORNER/BYTE_COLOR)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (0.10, 0.10, 0.10)  max: (1.30, 1.30, 1.30)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[2] instance of a source object
+    owner helper: 'puut_helper', source object: 'Coniferous Sapling', mesh: 'tree.011'
+    placements: 17114
+    geometry: 1116 faces, 1156 vertices
+    local size: 1.92 x 2.03 x 3.42, z from -0.01 to 3.41
+    materials: BarkMat.002 [alpha 1.00, render method DITHERED]; BranchMat.002 [alpha linked, render method BLENDED]
+    uv maps: UVMap   colour attributes: Color (CORNER/BYTE_COLOR), Color.001 (CORNER/BYTE_COLOR)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (0.10, 0.10, 0.10)  max: (1.30, 1.30, 1.30)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[3] instance of a source object
+    owner helper: 'puut_helper', source object: 'RaspberryShrub', mesh: 'tree.008'
+    placements: 17108
+    geometry: 11792 faces, 14402 vertices
+    local size: 5.44 x 5.16 x 4.54, z from -0.42 to 4.12
+    materials: RaspberryBark [alpha 1.00, render method DITHERED]; RaspberryBranchAtlas [alpha linked, render method BLENDED]
+    uv maps: UVMap   colour attributes: Color (CORNER/BYTE_COLOR), Color.001 (CORNER/BYTE_COLOR)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (0.10, 0.10, 0.10)  max: (1.30, 1.30, 1.30)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[4] instance of a source object
+    owner helper: 'puut_helper', source object: '1', mesh: 'tree.002'
+    placements: 4799
+    geometry: 776 faces, 1622 vertices
+    local size: 9.80 x 9.85 x 22.15, z from -0.01 to 22.14
+    materials: BirchBark.002 [alpha 1.00, render method DITHERED]; BirchBranchAtlas.002 [alpha linked, render method BLENDED]
+    uv maps: UVMap   colour attributes: Color (CORNER/BYTE_COLOR), Color.001 (CORNER/BYTE_COLOR)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (0.80, 0.80, 0.80)  max: (1.20, 1.20, 1.20)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[5] instance of a source object
+    owner helper: 'puut_helper', source object: '8', mesh: 'tree.034'
+    placements: 4379
+    geometry: 11792 faces, 14402 vertices
+    local size: 5.44 x 5.16 x 4.54, z from -0.42 to 4.12
+    materials: RaspberryBark.001 [alpha 1.00, render method DITHERED]; RaspberryBranchAtlas.001 [alpha linked, render method BLENDED]
+    uv maps: UVMap   colour attributes: Color (CORNER/BYTE_COLOR), Color.001 (CORNER/BYTE_COLOR)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (0.80, 0.80, 0.80)  max: (1.10, 1.10, 1.10)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[6] instance of a source object
+    owner helper: 'puut_helper', source object: 'Birch2', mesh: 'tree.016'
+    placements: 3626
+    geometry: 2466 faces, 2869 vertices
+    local size: 9.80 x 10.14 x 22.15, z from -0.01 to 22.14
+    materials: BirchBark [alpha 1.00, render method DITHERED]; BirchBranchAtlas [alpha linked, render method BLENDED]
+    uv maps: UVMap   colour attributes: Color (CORNER/BYTE_COLOR), Color.001 (CORNER/BYTE_COLOR)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (0.90, 0.90, 0.90)  max: (1.20, 1.20, 1.20)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[7] instance of a source object
+    owner helper: 'puut_helper', source object: 'Birch1', mesh: 'tree.015'
+    placements: 3563
+    geometry: 2800 faces, 2797 vertices
+    local size: 9.14 x 9.71 x 17.18, z from -0.01 to 17.17
+    materials: BirchBark [alpha 1.00, render method DITHERED]; BirchBranchAtlas [alpha linked, render method BLENDED]
+    uv maps: UVMap   colour attributes: Color (CORNER/BYTE_COLOR), Color.001 (CORNER/BYTE_COLOR)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (0.90, 0.90, 0.90)  max: (1.20, 1.20, 1.20)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[8] instance of a source object
+    owner helper: 'puut_helper', source object: 'PineTree', mesh: 'tree.014'
+    placements: 1683
+    geometry: 6567 faces, 7242 vertices
+    local size: 11.33 x 11.08 x 17.67, z from -0.01 to 17.65
+    materials: BarkMat [alpha 1.00, render method DITHERED]; BranchMat [alpha linked, render method BLENDED]
+    uv maps: UVMap   colour attributes: Color (CORNER/BYTE_COLOR), Color.001 (CORNER/BYTE_COLOR)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (0.90, 0.90, 0.90)  max: (1.20, 1.20, 1.20)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[9] instance of a source object
+    owner helper: 'puut_helper', source object: 'FirTree', mesh: 'tree.012'
+    placements: 1663
+    geometry: 7869 faces, 7592 vertices
+    local size: 8.22 x 8.25 x 17.64, z from -0.01 to 17.62
+    materials: BarkMat [alpha 1.00, render method DITHERED]; BranchMat [alpha linked, render method BLENDED]
+    uv maps: UVMap   colour attributes: Color (CORNER/BYTE_COLOR), Color.001 (CORNER/BYTE_COLOR)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (0.90, 0.90, 0.90)  max: (1.20, 1.20, 1.20)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[10] instance of a source object
+    owner helper: 'puut_helper', source object: '9', mesh: 'tree.036'
+    placements: 344
+    geometry: 5722 faces, 8857 vertices
+    local size: 8.20 x 8.59 x 7.93, z from -0.30 to 7.62
+    materials: BarkMat.007 [alpha 1.00, render method DITHERED]; BranchMat.006 [alpha linked, render method BLENDED]
+    uv maps: UVMap   colour attributes: Color (CORNER/BYTE_COLOR), Color.001 (CORNER/BYTE_COLOR)
+    source modifiers: (none)   source object transform is identity: NO
+    placement scale per axis, min: (0.50, 0.50, 0.50)  max: (0.80, 0.80, 0.80)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[11] instance of a source object
+    owner helper: 'puut_helper', source object: '2', mesh: 'tree.029'
+    placements: 308
+    geometry: 2997 faces, 3311 vertices
+    local size: 18.74 x 19.31 x 18.93, z from -0.01 to 18.92
+    materials: OakBark.001 [alpha 1.00, render method DITHERED]; OakBranchAtlas.001 [alpha linked, render method BLENDED]
+    uv maps: UVMap   colour attributes: Color (CORNER/BYTE_COLOR), Color.001 (CORNER/BYTE_COLOR)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (1.00, 1.00, 1.00)  max: (1.50, 1.50, 1.50)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[12] instance of a source object
+    owner helper: 'puut_helper', source object: '5', mesh: 'tree.031'
+    placements: 210
+    geometry: 6567 faces, 7242 vertices
+    local size: 11.33 x 11.08 x 17.67, z from -0.01 to 17.65
+    materials: BarkMat.005 [alpha 1.00, render method DITHERED]; BranchMat.004 [alpha linked, render method BLENDED]
+    uv maps: UVMap   colour attributes: Color (CORNER/BYTE_COLOR), Color.001 (CORNER/BYTE_COLOR)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (1.20, 1.20, 1.20)  max: (1.60, 1.60, 1.60)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[13] instance of a source object
+    owner helper: 'puut_helper', source object: '6', mesh: 'tree.030'
+    placements: 64
+    geometry: 7869 faces, 7592 vertices
+    local size: 8.22 x 8.25 x 17.64, z from -0.01 to 17.62
+    materials: BarkMat.004 [alpha 1.00, render method DITHERED]; BranchMat.003 [alpha linked, render method BLENDED]
+    uv maps: UVMap   colour attributes: Color (CORNER/BYTE_COLOR), Color.001 (CORNER/BYTE_COLOR)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (1.10, 1.10, 1.10)  max: (1.30, 1.30, 1.30)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[14] instance of a source object
+    owner helper: 'puut_helper', source object: '4.003', mesh: 'tree.005'
+    placements: 62
+    geometry: 2272 faces, 2650 vertices
+    local size: 8.52 x 8.55 x 14.16, z from -0.01 to 14.14
+    materials: AshBark [alpha 1.00, render method DITHERED]; AshBranchAtlas [alpha linked, render method BLENDED]
+    uv maps: UVMap   colour attributes: Color (CORNER/BYTE_COLOR), Color.001 (CORNER/BYTE_COLOR)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (1.00, 1.00, 1.00)  max: (1.30, 1.30, 1.30)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[15] instance of a source object
+    owner helper: 'puut_helper', source object: '3', mesh: 'tree.019'
+    placements: 53
+    geometry: 3805 faces, 4519 vertices
+    local size: 17.66 x 17.28 x 19.69, z from -0.01 to 19.68
+    materials: MapleBark [alpha 1.00, render method DITHERED]; MapleBranchAtlas [alpha linked, render method BLENDED]
+    uv maps: UVMap   colour attributes: Color (CORNER/BYTE_COLOR), Color.001 (CORNER/BYTE_COLOR)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (1.01, 1.01, 1.01)  max: (1.49, 1.49, 1.49)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[16] instance of a source object
+    owner helper: 'puut_helper', source object: '7', mesh: 'tree.001'
+    placements: 40
+    geometry: 4714 faces, 6494 vertices
+    local size: 12.89 x 11.46 x 12.97, z from -0.01 to 12.96
+    materials: AppleBark [alpha 1.00, render method DITHERED]; AppleBranchAtlas [alpha linked, render method BLENDED]
+    uv maps: UVMap   colour attributes: Color (CORNER/BYTE_COLOR), Color.001 (CORNER/BYTE_COLOR)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (0.90, 0.90, 0.90)  max: (1.00, 1.00, 1.00)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[17] own geometry of the helper
+    owner helper: 'puut_helper', source object: 'puut_helper', mesh: 'Plane'
+    placements: 1
+    geometry: 0 faces, 0 vertices
+    local size: 0.00 x 0.00 x 0.00, z from 0.00 to 0.00
+    materials: (none)
+    uv maps: (none)   colour attributes: (none)
+    source modifiers: GeometryNodes   source object transform is identity: yes
+    placement scale per axis, min: (1.00, 1.00, 1.00)  max: (1.00, 1.00, 1.00)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+trees: 14 distinct geometries by faces/vertices/size (17 source meshes)
+  looks like the same geometry under different names: 'PineTree' (1683), '5' (210)
+  looks like the same geometry under different names: 'FirTree' (1663), '6' (64)
+  looks like the same geometry under different names: 'RaspberryShrub' (17108), '8' (4379)
+
+==============================================================================
+furniture: 619 placements, 18 unique source mesh(es)
+==============================================================================
+
+[1] instance of a source object
+    owner helper: 'katuvalot_helper', source object: '0', mesh: 'Cylinder.009'
+    placements: 334
+    geometry: 3840 faces, 6770 vertices
+    local size: 2.90 x 0.44 x 8.96, z from -1.12 to 7.84
+    materials: Material.050 [alpha 1.00, render method DITHERED]; Material.051 [alpha 1.00, render method DITHERED]; Material.052 [alpha 1.00, render method DITHERED]; Material.053 [alpha 1.00, render method DITHERED]; Material.054 [alpha 1.00, render method DITHERED]; Material.055 [alpha 1.00, render method DITHERED]
+    uv maps: UVMap   colour attributes: (none)
+    source modifiers: (none)   source object transform is identity: NO
+    placement scale per axis, min: (1.19, 1.19, 1.19)  max: (1.19, 1.19, 1.19)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[2] instance of a source object
+    owner helper: 'katuvalot_helper', source object: '2.001', mesh: 'Cylinder.014'
+    placements: 89
+    geometry: 2276 faces, 4018 vertices
+    local size: 0.34 x 0.34 x 5.76, z from -1.60 to 4.15
+    materials: Material.082 [alpha 1.00, render method DITHERED]; Material.081 [alpha 1.00, render method DITHERED]; Material.083 [alpha 1.00, render method DITHERED]
+    uv maps: UVMap   colour attributes: (none)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (1.00, 1.00, 1.00)  max: (1.00, 1.00, 1.00)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[3] instance of a source object
+    owner helper: 'katuvalot_helper', source object: '9.002', mesh: 'Cylinder.006'
+    placements: 48
+    geometry: 3840 faces, 6770 vertices
+    local size: 2.90 x 0.44 x 8.96, z from -0.95 to 8.02
+    materials: Material.032 [alpha 1.00, render method DITHERED]; Material.033 [alpha 1.00, render method DITHERED]; Material.034 [alpha 1.00, render method DITHERED]; Material.035 [alpha 1.00, render method DITHERED]; Material.036 [alpha 1.00, render method DITHERED]; Material.037 [alpha 1.00, render method DITHERED]
+    uv maps: UVMap   colour attributes: (none)
+    source modifiers: (none)   source object transform is identity: NO
+    placement scale per axis, min: (1.19, 1.19, 1.19)  max: (1.19, 1.19, 1.19)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[4] instance of a source object
+    owner helper: 'katuvalot_helper', source object: '7.001', mesh: 'Cylinder.007'
+    placements: 27
+    geometry: 3134 faces, 6455 vertices
+    local size: 0.59 x 0.30 x 4.83, z from -0.61 to 4.22
+    materials: Material.009 [alpha 1.00, render method DITHERED]; Material.010 [alpha 0.74, render method BLENDED]; Material.011 [alpha 1.00, render method DITHERED]; Material.012 [alpha 0.24, render method BLENDED]; Material.013 [alpha 1.00, render method DITHERED]; Material.038 [alpha 1.00, render method DITHERED]
+    uv maps: UVMap   colour attributes: (none)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (1.00, 1.00, 1.00)  max: (1.00, 1.00, 1.00)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[5] instance of a source object
+    owner helper: 'katuvalot_helper', source object: '3.001', mesh: 'Cylinder.010'
+    placements: 21
+    geometry: 3840 faces, 6770 vertices
+    local size: 2.90 x 0.44 x 8.96, z from -0.95 to 8.02
+    materials: Material.056 [alpha 1.00, render method DITHERED]; Material.057 [alpha 1.00, render method DITHERED]; Material.058 [alpha 1.00, render method DITHERED]; Material.059 [alpha 1.00, render method DITHERED]; Material.060 [alpha 1.00, render method DITHERED]; Material.061 [alpha 1.00, render method DITHERED]
+    uv maps: UVMap   colour attributes: (none)
+    source modifiers: (none)   source object transform is identity: NO
+    placement scale per axis, min: (1.19, 1.19, 1.19)  max: (1.19, 1.19, 1.19)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[6] instance of a source object
+    owner helper: 'kadunkalusteet_helper', source object: '1.003', mesh: 'Mesh.182'
+    placements: 19
+    geometry: 468 faces, 514 vertices
+    local size: 4.52 x 1.77 x 2.91, z from -0.00 to 2.91
+    materials: tummanvihrea [alpha 1.00, render method DITHERED]; lasi [alpha 0.10, render method DITHERED]; (empty slot); metalli [alpha 1.00, render method DITHERED]
+    uv maps: RhinoUVMap   colour attributes: (none)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (1.00, 1.00, 1.00)  max: (1.00, 1.00, 1.00)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[7] instance of a source object
+    owner helper: 'katuvalot_helper', source object: '11', mesh: 'Cylinder.002'
+    placements: 19
+    geometry: 3134 faces, 6455 vertices
+    local size: 0.59 x 0.30 x 4.83, z from -0.61 to 4.22
+    materials: Material.009 [alpha 1.00, render method DITHERED]; Material.010 [alpha 0.74, render method BLENDED]; Material.011 [alpha 1.00, render method DITHERED]; Material.012 [alpha 0.24, render method BLENDED]; Material.013 [alpha 1.00, render method DITHERED]; Material.038 [alpha 1.00, render method DITHERED]
+    uv maps: UVMap   colour attributes: (none)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (1.00, 1.00, 1.00)  max: (1.00, 1.00, 1.00)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[8] instance of a source object
+    owner helper: 'katuvalot_helper', source object: '1.001', mesh: 'Cylinder.003'
+    placements: 15
+    geometry: 3840 faces, 6770 vertices
+    local size: 2.90 x 0.44 x 8.96, z from -0.95 to 8.02
+    materials: Material.014 [alpha 1.00, render method DITHERED]; Material.015 [alpha 1.00, render method DITHERED]; Material.016 [alpha 1.00, render method DITHERED]; Material.017 [alpha 1.00, render method DITHERED]; Material.018 [alpha 1.00, render method DITHERED]; Material.019 [alpha 1.00, render method DITHERED]
+    uv maps: UVMap   colour attributes: (none)
+    source modifiers: (none)   source object transform is identity: NO
+    placement scale per axis, min: (1.19, 1.19, 1.19)  max: (1.19, 1.19, 1.19)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[9] instance of a source object
+    owner helper: 'kadunkalusteet_helper', source object: '2.003', mesh: 'Mesh.146'
+    placements: 11
+    geometry: 771 faces, 2624 vertices
+    local size: 9.04 x 1.77 x 2.91, z from -0.00 to 2.91
+    materials: sininen [alpha 1.00, render method DITHERED]; metalli [alpha 1.00, render method DITHERED]; lasi [alpha 0.10, render method DITHERED]; (empty slot)
+    uv maps: RhinoUVMap   colour attributes: (none)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (1.00, 1.00, 1.00)  max: (1.00, 1.00, 1.00)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[10] instance of a source object
+    owner helper: 'kadunkalusteet_helper', source object: '4', mesh: 'Mesh.234'
+    placements: 8
+    geometry: 350 faces, 444 vertices
+    local size: 0.32 x 0.37 x 0.84, z from -0.00 to 0.83
+    materials: tummanvihrea [alpha 1.00, render method DITHERED]; metalli [alpha 1.00, render method DITHERED]
+    uv maps: RhinoUVMap   colour attributes: (none)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (1.00, 1.00, 1.00)  max: (1.00, 1.00, 1.00)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[11] instance of a source object
+    owner helper: 'katuvalot_helper', source object: '4.001', mesh: 'Cylinder.005'
+    placements: 7
+    geometry: 3840 faces, 6770 vertices
+    local size: 2.90 x 0.44 x 8.96, z from -0.95 to 8.02
+    materials: Material.026 [alpha 1.00, render method DITHERED]; Material.027 [alpha 1.00, render method DITHERED]; Material.028 [alpha 1.00, render method DITHERED]; Material.029 [alpha 1.00, render method DITHERED]; Material.030 [alpha 1.00, render method DITHERED]; Material.031 [alpha 1.00, render method DITHERED]
+    uv maps: UVMap   colour attributes: (none)
+    source modifiers: (none)   source object transform is identity: NO
+    placement scale per axis, min: (1.19, 1.19, 1.19)  max: (1.19, 1.19, 1.19)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[12] instance of a source object
+    owner helper: 'katuvalot_helper', source object: '6.001', mesh: 'Cylinder.013'
+    placements: 7
+    geometry: 1984 faces, 3161 vertices
+    local size: 0.64 x 0.64 x 5.01, z from -0.61 to 4.40
+    materials: Material.074 [alpha 1.00, render method DITHERED]; Material.075 [alpha 1.00, render method DITHERED]; Material.076 [alpha 1.00, render method DITHERED]; (empty slot); Material.077 [alpha 1.00, render method DITHERED]; Material.078 [alpha 1.00, render method DITHERED]
+    uv maps: UVMap   colour attributes: (none)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (1.00, 1.00, 1.00)  max: (1.00, 1.00, 1.00)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[13] instance of a source object
+    owner helper: 'kadunkalusteet_helper', source object: '5.003', mesh: 'Sign_Panel'
+    placements: 6
+    geometry: 208 faces, 336 vertices
+    local size: 0.06 x 0.62 x 2.50, z from -0.05 to 2.45
+    materials: Sign_Panel [alpha 1.00, render method DITHERED]; Galvanised_Steel [alpha 1.00, render method DITHERED]; tummanvihrea [alpha 1.00, render method DITHERED]; lasi [alpha 0.10, render method DITHERED]; (empty slot); metalli [alpha 1.00, render method DITHERED]
+    uv maps: UVMap, RhinoUVMap   colour attributes: (none)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (1.00, 1.00, 1.00)  max: (1.00, 1.00, 1.00)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[14] instance of a source object
+    owner helper: 'katuvalot_helper', source object: '10', mesh: 'Cylinder.008'
+    placements: 4
+    geometry: 3840 faces, 6770 vertices
+    local size: 2.90 x 0.44 x 8.96, z from -0.95 to 8.02
+    materials: Material.044 [alpha 1.00, render method DITHERED]; Material.045 [alpha 1.00, render method DITHERED]; Material.046 [alpha 1.00, render method DITHERED]; Material.047 [alpha 1.00, render method DITHERED]; Material.048 [alpha 1.00, render method DITHERED]; Material.049 [alpha 1.00, render method DITHERED]
+    uv maps: UVMap   colour attributes: (none)
+    source modifiers: (none)   source object transform is identity: NO
+    placement scale per axis, min: (1.19, 1.19, 1.19)  max: (1.19, 1.19, 1.19)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[15] own geometry of the helper
+    owner helper: 'kadunkalusteet_helper', source object: 'kadunkalusteet_helper', mesh: 'Plane.002'
+    placements: 1
+    geometry: 0 faces, 0 vertices
+    local size: 0.00 x 0.00 x 0.00, z from 0.00 to 0.00
+    materials: (none)
+    uv maps: (none)   colour attributes: (none)
+    source modifiers: GeometryNodes   source object transform is identity: yes
+    placement scale per axis, min: (1.00, 1.00, 1.00)  max: (1.00, 1.00, 1.00)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[16] instance of a source object
+    owner helper: 'kadunkalusteet_helper', source object: '3.003', mesh: 'Mesh.002'
+    placements: 1
+    geometry: 468 faces, 514 vertices
+    local size: 4.52 x 1.77 x 2.91, z from -0.00 to 2.91
+    materials: tummanvihrea.001 [alpha 1.00, render method DITHERED]; lasi.001 [alpha 0.10, render method DITHERED]; (empty slot); metalli.002 [alpha 1.00, render method DITHERED]
+    uv maps: RhinoUVMap   colour attributes: (none)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (1.00, 1.00, 1.00)  max: (1.00, 1.00, 1.00)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[17] instance of a source object
+    owner helper: 'kadunkalusteet_helper', source object: '0.001', mesh: 'Cube.005'
+    placements: 1
+    geometry: 452 faces, 744 vertices
+    local size: 6.00 x 3.00 x 3.00, z from 0.00 to 3.00
+    materials: metalli.001 [alpha 1.00, render method DITHERED]; Material.002 [alpha 1.00, render method DITHERED]; tumma [alpha 1.00, render method DITHERED]; Material.003 [alpha 1.00, render method DITHERED]
+    uv maps: UVMap   colour attributes: (none)
+    source modifiers: (none)   source object transform is identity: yes
+    placement scale per axis, min: (1.00, 1.00, 1.00)  max: (1.00, 1.00, 1.00)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+[18] own geometry of the helper
+    owner helper: 'katuvalot_helper', source object: 'katuvalot_helper', mesh: 'Plane.001'
+    placements: 1
+    geometry: 0 faces, 0 vertices
+    local size: 0.00 x 0.00 x 0.00, z from 0.00 to 0.00
+    materials: (none)
+    uv maps: (none)   colour attributes: (none)
+    source modifiers: GeometryNodes   source object transform is identity: yes
+    placement scale per axis, min: (1.00, 1.00, 1.00)  max: (1.00, 1.00, 1.00)
+    non-uniform scale: 0 placements, mirrored: 0 placements, max tilt from vertical: 0.0 deg
+
+furniture: 10 distinct geometries by faces/vertices/size (18 source meshes)
+  looks like the same geometry under different names: 'kadunkalusteet_helper' (1), 'katuvalot_helper' (1)
+  looks like the same geometry under different names: '1.003' (19), '3.003' (1)
+  looks like the same geometry under different names: '0' (334), '9.002' (48), '1.001' (15), '4.001' (7), '3.001' (21), '10' (4)
+  looks like the same geometry under different names: '7.001' (27), '11' (19)

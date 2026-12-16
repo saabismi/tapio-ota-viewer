@@ -21,6 +21,7 @@ var _manifest := {}
 var _tile_size := 500.0
 var _loaded := {}     # "key|class" -> Node3D
 var _pending := {}    # "key|class" -> [path, pos]
+var _failed := {}     # "key|class" -> true, never retried until the game restarts
 var _overrides := {}
 var _t := 0.0
 
@@ -30,6 +31,8 @@ func _ready() -> void:
 		push_error("manifest.json not found in " + tiles_dir)
 		set_process(false)
 		return
+	if focus == null:
+		push_warning("Tile streamer: 'Focus' is not assigned, no tiles will load")
 	_manifest = JSON.parse_string(f.get_as_text())
 	_tile_size = _manifest["tile_size"]
 	_overrides = {
@@ -56,7 +59,7 @@ func _update_tiles() -> void:
 			var id: String = key + "|" + cls
 			var r: float = radius.get(cls, 1000.0)
 			if d < r:
-				if not _loaded.has(id) and not _pending.has(id):
+				if not _loaded.has(id) and not _pending.has(id) and not _failed.has(id):
 					wanted.append([d, id, tiles_dir + tile["files"][cls], pos])
 			elif d > r + unload_margin and _loaded.has(id):
 				_loaded[id].queue_free()
@@ -65,8 +68,12 @@ func _update_tiles() -> void:
 	for w in wanted:
 		if _pending.size() >= max_pending:
 			break
-		ResourceLoader.load_threaded_request(w[2])
-		_pending[w[1]] = [w[2], w[3]]
+		var err := ResourceLoader.load_threaded_request(w[2])
+		if err == OK:
+			_pending[w[1]] = [w[2], w[3]]
+		else:
+			_failed[w[1]] = true
+			push_warning("Cannot load %s (not imported yet?)" % w[2])
 
 func _poll_pending() -> void:
 	var instanced := 0
@@ -88,6 +95,7 @@ func _poll_pending() -> void:
 			_loaded[id] = node
 			_pending.erase(id)
 			instanced += 1
-		elif st == ResourceLoader.THREAD_LOAD_FAILED:
+		elif st == ResourceLoader.THREAD_LOAD_FAILED or st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_failed[id] = true
 			push_warning("Failed to load " + path)
 			_pending.erase(id)
