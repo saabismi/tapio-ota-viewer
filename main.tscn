@@ -16,7 +16,7 @@ background_mode = 2
 sky = SubResource("Sky_1bvp3")
 reflected_light_source = 2
 fog_enabled = true
-fog_density = 0.0008
+fog_density = 0.0004
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lquwl"]
 albedo_texture = ExtResource("3_lquwl")
@@ -38,11 +38,11 @@ directional_shadow_max_distance = 400.0
 script = ExtResource("1_ig7tw")
 focus = NodePath("../Camera3D")
 radius = {
-"buildings": 500.0,
+"buildings": 1000.0,
 "furniture": 1000.0,
 "paved": 1000.0,
 "terrain": 1000.0,
-"trees": 500.0,
+"trees": 1000.0,
 "unpaved": 1000.0,
 "water": 1000.0
 }
