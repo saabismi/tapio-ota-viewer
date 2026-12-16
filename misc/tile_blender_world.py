@@ -516,7 +516,9 @@ def run(scratch_dir):
             bm.to_mesh(me)
             bm.free()
             for mname in mnames:
-                mat = None if mname == DEFAULT_MAT else bpy.data.materials.get(mname)
+                # an empty material slot (None) or the placeholder name gets the default material,
+                # so the slot positions and the face material indices stay valid
+                mat = None if (mname is None or mname == DEFAULT_MAT) else bpy.data.materials.get(mname)
                 me.materials.append(mat or default_material())
             objs.append(bpy.data.objects.new(name, me))
         if not objs:
