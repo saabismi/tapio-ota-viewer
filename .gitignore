@@ -17,4 +17,4 @@ mono_crash.*.json
 
 # Ignores added manually (the others above are automatically made by github)
 textures/
-tiles/
+tiles*/

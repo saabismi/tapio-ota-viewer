@@ -1,6 +1,9 @@
 import bpy, bmesh, collections, gc, json, math, os, re, shutil, subprocess, tempfile, time
 from mathutils import Vector, Matrix
 
+# Commandline usage: .\blender -b city.blend -P tile_city.py (run
+# e.g. .\blender -b "C:\Users\vsyvahuoko\Projektit\blender_projektit\tapio-ota.blend" -P "C:\Users\vsyvahuoko\Projektit\Godot_projects\tapio-ota-viewer\misc\tile_blender_world.py"
+
 # ======================= CONFIG =======================
 OUT_DIR = bpy.path.abspath("//tiles")   # next to the .blend (save the file first)
 SPECIES_DIR = os.path.join(OUT_DIR, "species")   # one mesh per tree / furniture type
@@ -26,7 +29,8 @@ CLASSES = {
     "water":     {"object":     "tapio-ota_vesi_mtk_2007",                          "mode": "split"},
     "buildings": {"collection": "3D-rakennukset uusi",                               "mode": "object"},
     "furniture": {"object":     ["katuvalot_helper", "kadunkalusteet_helper"],      "mode": "instances"},
-    "trees":     {"object":     "puut_helper",                                      "mode": "instances"},
+    "trees":     {"object": "puut_pisteet_helper", "mode": "instances"},
+    "forest":    {"object": "puut_alueet_helper",  "mode": "instances"},
 }
 COLLISION = {"terrain", "buildings"}    # Godot creates trimesh collision for nodes named '*-col'
 # ======================================================
