@@ -46,17 +46,26 @@ _last_progress = 0.0
 AXIS = Matrix(((1, 0, 0), (0, 0, 1), (0, -1, 0)))
 AXIS_T = AXIS.transposed()
 
-# Runs in a separate, clean Blender process, once per scratch file. The scratch file contains the objects
-# together with their (original) materials and images. Colour nodes the glTF exporter cannot follow are
-# bypassed on the loaded copies only; your project is never opened or modified.
+# Runs in a separate, clean Blender process, once per scratch file.
+# Materials are copied before editing. Supported image colour adjustments are
+# baked on a temporary UV plane, without lighting, at the source image resolution.
+# Export materials retain their original coordinate/Mapping connections.
+# Neither the input project nor its original image files are modified.
 HELPER = r'''
-import bpy, os, sys
+import bpy, hashlib, json, os, re, sys
+from array import array
 
 scratch, out_dir, fmt, ext = sys.argv[sys.argv.index("--") + 1:][:4]
-PASS = {"ShaderNodeGamma", "ShaderNodeBrightContrast", "ShaderNodeHueSaturation", "ShaderNodeRGBCurve"}
+ADJUST = {
+    "ShaderNodeGamma",
+    "ShaderNodeBrightContrast",
+    "ShaderNodeHueSaturation",
+    "ShaderNodeRGBCurve",
+}
 
 
 def short(node):
+    """Return a compact node description for material reports."""
     s = node.bl_idname.replace("ShaderNode", "")
     if s in ("Mix", "MixRGB"):
         s += "(" + str(getattr(node, "blend_type", "")) + ")"
@@ -64,6 +73,7 @@ def short(node):
 
 
 def coords(img_node):
+    """Describe the image node's existing texture-coordinate connection."""
     links = img_node.inputs["Vector"].links
     if not links:
         return "UV (default)"
@@ -79,64 +89,382 @@ def coords(img_node):
     return via + node.bl_idname.replace("ShaderNode", "") + "." + sock
 
 
-def simplify_and_report(mat):
+def trace_image_chain(mat, socket):
+    """Find a single image feeding Base Color through supported adjustments.
+
+    Only constant adjustment controls are accepted. Unsupported linked colour
+    graphs fail explicitly instead of being silently simplified.
+    Returns (image node, adjustment nodes), or None for an unlinked flat colour.
+    """
+    if not socket.is_linked:
+        return None
+
+    link = socket.links[0]
+    node, output = link.from_node, link.from_socket
+    chain = []
+    seen = set()
+
+    while node.bl_idname in ADJUST:
+        if node.name in seen:
+            raise RuntimeError(f"{mat.name}: cycle in Base Color node chain")
+        seen.add(node.name)
+
+        if output.name != "Color":
+            raise RuntimeError(
+                f"{mat.name}: unsupported output {short(node)}.{output.name}"
+            )
+
+        for inp in node.inputs:
+            if inp.name != "Color" and inp.is_linked:
+                raise RuntimeError(
+                    f"{mat.name}: linked control {short(node)}.{inp.name} "
+                    "cannot be baked by this image-only helper"
+                )
+
+        color = node.inputs.get("Color")
+        if color is None or not color.is_linked:
+            raise RuntimeError(
+                f"{mat.name}: {short(node)} is not fed by an image colour chain"
+            )
+
+        chain.append(node)
+        link = color.links[0]
+        node, output = link.from_node, link.from_socket
+
+    if node.bl_idname != "ShaderNodeTexImage" or output.name != "Color":
+        raise RuntimeError(
+            f"{mat.name}: unsupported Base Color source "
+            f"{short(node)}.{output.name}; expected Image Texture.Color "
+            "with optional Gamma/Brightness/Hue/RGB Curves adjustments"
+        )
+
+    if node.image is None:
+        raise RuntimeError(f"{mat.name}: Base Color image node has no image")
+
+    return node, chain
+
+
+def baked_filename(mat, image_node, chain):
+    """Create a stable, distinct filename for this material's baked variant."""
+    image = image_node.image
+    signature = {
+        "material": mat.name,
+        "image": image.name,
+        "filepath": bpy.path.abspath(image.filepath),
+        "size": list(image.size),
+        "colorspace": image.colorspace_settings.name,
+        "alpha_mode": image.alpha_mode,
+        "chain": [],
+    }
+
+    for node in reversed(chain):
+        entry = {"type": node.bl_idname, "inputs": []}
+        for inp in node.inputs:
+            if inp.name == "Color" or not hasattr(inp, "default_value"):
+                continue
+            value = inp.default_value
+            if not isinstance(value, (str, int, float, bool)):
+                value = list(value)
+            entry["inputs"].append((inp.name, value))
+
+        if node.bl_idname == "ShaderNodeRGBCurve":
+            mapping = node.mapping
+            entry["curves"] = [
+                [
+                    [float(p.location[0]), float(p.location[1]), p.handle_type]
+                    for p in curve.points
+                ]
+                for curve in mapping.curves
+            ]
+            entry["black_level"] = list(mapping.black_level)
+            entry["white_level"] = list(mapping.white_level)
+            entry["extend"] = mapping.extend
+            entry["use_clip"] = mapping.use_clip
+            entry["clip"] = [
+                mapping.clip_min_x, mapping.clip_min_y,
+                mapping.clip_max_x, mapping.clip_max_y,
+            ]
+
+        signature["chain"].append(entry)
+
+    digest = hashlib.sha256(
+        json.dumps(signature, sort_keys=True).encode("utf-8")
+    ).hexdigest()[:16]
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "_", mat.name).strip("_") or "material"
+    return f"baked_{stem[:80]}_{digest}.png"
+
+
+def bake_adjusted_image(mat, bsdf, image_node, chain):
+    """Bake the adjusted image in UV texture space on disposable data.
+
+    The bake material is a further copy of the export material. Its source
+    texture is sampled directly in UV space, so the exported material's Mapping
+    nodes remain unchanged and are applied exactly once in Godot.
+    Emission baking captures colour only, not lighting or shadows.
+    """
+    source = image_node.image
+    width, height = source.size
+    if width <= 0 or height <= 0:
+        raise RuntimeError(
+            f"{mat.name}: source image {source.name!r} has no usable pixels"
+        )
+    if source.source not in {"FILE", "GENERATED"}:
+        raise RuntimeError(
+            f"{mat.name}: image source {source.source!r} is unsupported "
+            "(only ordinary FILE or GENERATED images can be baked)"
+        )
+    if image_node.projection != "FLAT":
+        raise RuntimeError(
+            f"{mat.name}: adjusted texture uses {image_node.projection} "
+            "projection; this helper requires FLAT image projection"
+        )
+
+    scene = bpy.context.scene
+    bake_mat = None
+    mesh = None
+    plane = None
+    baked = None
+    successful = False
+
+    try:
+        bake_mat = mat.copy()
+        bake_mat.name = "__tile_bake_material__"
+        nt = bake_mat.node_tree
+        source_node = nt.nodes[image_node.name]
+        bake_bsdf = nt.nodes[bsdf.name]
+        color_output = bake_bsdf.inputs["Base Color"].links[0].from_socket
+
+        # Remove Mapping only on the disposable bake material, never on export
+        # materials. The temporary plane covers the original image's UV square.
+        for link in list(source_node.inputs["Vector"].links):
+            nt.links.remove(link)
+        uv = nt.nodes.new("ShaderNodeTexCoord")
+        nt.links.new(uv.outputs["UV"], source_node.inputs["Vector"])
+
+        emission = nt.nodes.new("ShaderNodeEmission")
+        emission.inputs["Strength"].default_value = 1.0
+        nt.links.new(color_output, emission.inputs["Color"])
+
+        outputs = [
+            n for n in nt.nodes if n.bl_idname == "ShaderNodeOutputMaterial"
+        ]
+        for output in outputs:
+            nt.nodes.remove(output)
+        output = nt.nodes.new("ShaderNodeOutputMaterial")
+        output.is_active_output = True
+        nt.links.new(emission.outputs["Emission"], output.inputs["Surface"])
+
+        baked = bpy.data.images.new(
+            "__tile_baked_image__",
+            width=width, height=height, alpha=True, float_buffer=False,
+        )
+        baked.colorspace_settings.name = "sRGB"
+        baked.alpha_mode = "STRAIGHT"
+
+        target = nt.nodes.new("ShaderNodeTexImage")
+        target.image = baked
+        for node in nt.nodes:
+            node.select = False
+        target.select = True
+        nt.nodes.active = target
+
+        mesh = bpy.data.meshes.new("__tile_bake_plane__")
+        mesh.from_pydata(
+            [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)],
+            [], [(0, 1, 2, 3)],
+        )
+        mesh.update()
+        uv_layer = mesh.uv_layers.new(name="UVMap")
+        for loop in mesh.loops:
+            vertex = mesh.vertices[loop.vertex_index]
+            uv_layer.data[loop.index].uv = (vertex.co.x, vertex.co.y)
+
+        mesh.materials.append(bake_mat)
+        plane = bpy.data.objects.new("__tile_bake_plane__", mesh)
+        scene.collection.objects.link(plane)
+
+        for ob in list(bpy.context.selected_objects):
+            ob.select_set(False)
+        plane.select_set(True)
+        bpy.context.view_layer.objects.active = plane
+        bpy.context.view_layer.update()
+
+        scene.render.engine = "CYCLES"
+        scene.cycles.device = "CPU"
+        scene.cycles.samples = 1
+        scene.render.bake.use_selected_to_active = False
+        scene.render.bake.use_clear = True
+        scene.render.bake.margin = 0
+
+        print(
+            f"MATREPORT {mat.name}: baking "
+            + "+".join(short(n) for n in reversed(chain))
+            + f" from '{source.name}' at {width}x{height}",
+            flush=True,
+        )
+
+        result = bpy.ops.object.bake(type="EMIT")
+        if "FINISHED" not in result:
+            raise RuntimeError(f"{mat.name}: emission bake did not finish")
+
+        # These colour nodes leave image opacity unchanged. Preserve source
+        # alpha explicitly because emission baking does not bake transparency.
+        # Image.pixels provides scene-linear data; saving the sRGB image performs
+        # the colour-space conversion without applying a display/view transform.
+        pixel_count = width * height * 4
+        source_pixels = array("f", [0.0]) * pixel_count
+        baked_pixels = array("f", [0.0]) * pixel_count
+        source.pixels.foreach_get(source_pixels)
+        baked.pixels.foreach_get(baked_pixels)
+        for i in range(3, pixel_count, 4):
+            baked_pixels[i] = source_pixels[i]
+        baked.pixels.foreach_set(baked_pixels)
+        baked.update()
+        del source_pixels, baked_pixels
+
+        texture_dir = os.path.join(out_dir, "textures")
+        os.makedirs(texture_dir, exist_ok=True)
+        filename = baked_filename(mat, image_node, chain)
+        baked.name = os.path.splitext(filename)[0]
+        baked.filepath_raw = os.path.join(texture_dir, filename)
+        baked.file_format = "PNG"
+        baked.save()
+
+        successful = True
+        return baked
+    finally:
+        # Disposable bake objects/materials never reach the glTF exporter.
+        if plane is not None:
+            bpy.data.objects.remove(plane, do_unlink=True)
+        if mesh is not None:
+            bpy.data.meshes.remove(mesh)
+        if bake_mat is not None:
+            bpy.data.materials.remove(bake_mat)
+        if baked is not None and not successful:
+            bpy.data.images.remove(baked)
+
+
+def prepare_and_report(mat):
+    """Bake supported Base Color adjustments on an export-only material copy."""
     if not (mat.use_nodes and mat.node_tree):
         return mat.name + ": no node tree (flat colour)"
+
     nt = mat.node_tree
     parts = []
-    for bsdf in [n for n in nt.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled"]:
+    # Cache chains locally, so identical inputs on multiple Principled nodes
+    # in this material are not baked repeatedly.
+    baked_chains = {}
+
+    for bsdf in [
+        n for n in nt.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled"
+    ]:
         sock = bsdf.inputs["Base Color"]
-        if not sock.is_linked:
+        traced = trace_image_chain(mat, sock)
+        if traced is None:
             parts.append("base colour not linked")
             continue
-        node, src = sock.links[0].from_node, sock.links[0].from_socket
-        bypassed = []
-        while node.bl_idname in PASS and node.inputs["Color"].is_linked:
-            bypassed.append(short(node))
-            l = node.inputs["Color"].links[0]
-            node, src = l.from_node, l.from_socket
-        if bypassed:
-            nt.links.new(src, sock)
-            parts.append("bypassed " + "+".join(bypassed))
-        parts.append("base colour <- " + short(node))
+
+        image_node, chain = traced
+        if not chain:
+            parts.append("base colour <- " + short(image_node))
+            continue
+
+        key = (image_node.name, tuple(n.name for n in chain))
+        baked = baked_chains.get(key)
+        if baked is None:
+            baked = bake_adjusted_image(mat, bsdf, image_node, chain)
+            baked_chains[key] = baked
+
+        # Add a dedicated image node instead of changing the source node:
+        # the original image may also feed other material channels.
+        replacement = nt.nodes.new("ShaderNodeTexImage")
+        replacement.name = "__tile_baked_base_color__"
+        replacement.label = "Baked Base Color adjustments"
+        replacement.image = baked
+        replacement.interpolation = image_node.interpolation
+        replacement.extension = image_node.extension
+        replacement.projection = image_node.projection
+        replacement.projection_blend = image_node.projection_blend
+        replacement.location = (bsdf.location.x - 300, bsdf.location.y)
+
+        for link in image_node.inputs["Vector"].links:
+            nt.links.new(link.from_socket, replacement.inputs["Vector"])
+        nt.links.new(replacement.outputs["Color"], sock)
+        parts.append(
+            "baked " + "+".join(short(n) for n in reversed(chain))
+            + f" -> '{baked.name}'"
+        )
+
     for n in nt.nodes:
         if n.bl_idname == "ShaderNodeTexImage":
-            parts.append("image '%s' coords=%s" % (n.image.name if n.image else None, coords(n)))
+            parts.append(
+                "image '%s' coords=%s"
+                % (n.image.name if n.image else None, coords(n))
+            )
     return mat.name + ": " + "; ".join(parts)
 
 
-for o in list(bpy.data.objects):
-    bpy.data.objects.remove(o)
+def main():
+    """Load scratch objects, prepare material copies once, then export each object."""
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
 
-before = {m.name for m in bpy.data.materials}
-with bpy.data.libraries.load(scratch, link=False) as (src, dst):
-    dst.objects = list(src.objects)
+    with bpy.data.libraries.load(scratch, link=False) as (src, dst):
+        dst.objects = list(src.objects)
 
-for mat in list(bpy.data.materials):
-    if mat.name not in before:
-        print("MATREPORT " + simplify_and_report(mat), flush=True)
+    # Capture only loaded export objects before creating temporary bake objects.
+    objects = [o for o in dst.objects if o is not None]
+    material_copies = {}
 
-scene = bpy.context.scene
-vl = bpy.context.view_layer
-n = 0
-for ob in list(bpy.data.objects):
-    ca = ob.data.color_attributes
-    if len(ca) and ca.active_color is None:
-        ca.active_color = ca[0]
-    stem = ob.name[:-4] if ob.name.endswith("-col") else ob.name
-    scene.collection.objects.link(ob)
-    vl.update()
-    for o in list(bpy.context.selected_objects):
-        o.select_set(False)
-    ob.select_set(True)
-    vl.objects.active = ob
-    bpy.ops.export_scene.gltf(
-        filepath=os.path.join(out_dir, stem + ext), export_format=fmt,
-        use_selection=True, export_yup=True, export_apply=False, export_texture_dir="textures")
-    scene.collection.objects.unlink(ob)
-    bpy.data.objects.remove(ob)
-    n += 1
-print("TILE_EXPORT_DONE", n, flush=True)
+    for ob in objects:
+        for slot in ob.material_slots:
+            original = slot.material
+            if original is None:
+                continue
+            key = original.as_pointer()
+            if key not in material_copies:
+                copied = original.copy()
+                # Keep a stable name for reports and baked filenames.
+                copied.name = original.name + "__tile_export"
+                material_copies[key] = copied
+                print("MATREPORT " + prepare_and_report(copied), flush=True)
+            slot.material = material_copies[key]
+
+    scene = bpy.context.scene
+    vl = bpy.context.view_layer
+    n = 0
+    for ob in objects:
+        ca = ob.data.color_attributes
+        if len(ca) and ca.active_color is None:
+            ca.active_color = ca[0]
+        stem = ob.name[:-4] if ob.name.endswith("-col") else ob.name
+        scene.collection.objects.link(ob)
+        vl.update()
+        for o in list(bpy.context.selected_objects):
+            o.select_set(False)
+        ob.select_set(True)
+        vl.objects.active = ob
+        bpy.ops.export_scene.gltf(
+            filepath=os.path.join(out_dir, stem + ext), export_format=fmt,
+            use_selection=True, export_yup=True, export_apply=False,
+            export_texture_dir="textures",
+        )
+        scene.collection.objects.unlink(ob)
+        bpy.data.objects.remove(ob)
+        n += 1
+    print("TILE_EXPORT_DONE", n, flush=True)
+
+
+# Blender can otherwise exit with code zero after a Python-script exception.
+# Make failures visible to the parent exporter and omit its completion marker.
+try:
+    main()
+except Exception:
+    import traceback
+    traceback.print_exc()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    sys.exit(1)
 '''
 
 
