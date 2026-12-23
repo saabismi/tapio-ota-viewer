@@ -15,6 +15,6 @@ shader_parameter/tex_1 = ExtResource("3_map")
 shader_parameter/tex_2 = ExtResource("4_map")
 shader_parameter/tex_3 = ExtResource("5_map")
 shader_parameter/tex_4 = ExtResource("6_map")
-shader_parameter/tex_scale_m = 4.0
+shader_parameter/tex_scale_m = 3.0
 shader_parameter/blend_pixels = 2.5
 shader_parameter/blend_detail = 0.6
