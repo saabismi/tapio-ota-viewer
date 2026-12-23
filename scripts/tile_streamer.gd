@@ -1,6 +1,9 @@
 extends Node3D
 
 @export var tiles_dir := "res://tiles/"
+## Folder with the building tiles made by wallroofer. They replace the buildings in tiles_dir.
+## Clear this to see the buildings of tiles_dir.
+@export var buildings_dir := "res://tiles_wallroofer/"
 @export var focus: Node3D
 @export var radius := {
 	"terrain": 2000.0, "water": 2000.0, "paved": 1500.0, "unpaved": 1500.0,
@@ -23,6 +26,7 @@ extends Node3D
 ## A tile that left the view or range is freed only after this many seconds.
 @export var unload_delay := 5.0
 ## Approximate height range of a tile's contents (N2000 metres): centre and half range.
+## Used when the manifest has no bounds for the tile.
 @export var tile_height_center := 15.0
 @export var tile_height_half := 40.0
 @export_subgroup("FOV adaptation")
@@ -75,12 +79,60 @@ func _ready() -> void:
 		push_warning("Tile streamer: 'Focus' is not assigned, no tiles will load")
 	_manifest = JSON.parse_string(f.get_as_text())
 	_tile_size = _manifest["tile_size"]
+	_use_wallroofer_buildings()
 	_overrides = {
 		"terrain": terrain_material, "paved": paved_material,
 		"unpaved": unpaved_material, "water": water_material,
 	}
 	_load_species()
 	_t = update_interval   # run the first update immediately
+
+## Swaps the buildings in the manifest for the ones in buildings_dir. Its files get their full path.
+func _use_wallroofer_buildings() -> void:
+	if buildings_dir == "":
+		return
+	var f := FileAccess.open(buildings_dir.path_join("manifest.json"), FileAccess.READ)
+	if f == null:
+		push_warning("No manifest.json in %s, showing the buildings of %s" % [buildings_dir, tiles_dir])
+		return
+	var other: Variant = JSON.parse_string(f.get_as_text())
+	if typeof(other) != TYPE_DICTIONARY or not (other as Dictionary).has("tiles"):
+		push_error("Invalid manifest.json in " + buildings_dir)
+		return
+	if not _same_grid(other):
+		push_error("The tiles in %s were made for another tile grid than %s, their buildings are not used" % [buildings_dir, tiles_dir])
+		return
+	var tiles: Dictionary = _manifest["tiles"]
+	for key in tiles:
+		tiles[key]["files"].erase("buildings")
+	for key in other["tiles"]:
+		var from: Dictionary = other["tiles"][key]
+		if not from["files"].has("buildings"):
+			continue
+		var tile: Dictionary = tiles.get_or_add(key, {"pos": from["pos"], "files": {}})
+		tile["files"]["buildings"] = buildings_dir.path_join(from["files"]["buildings"])
+		if from.has("bounds"):
+			tile.get_or_add("bounds", {})["buildings"] = from["bounds"]["buildings"]
+	var swaps: Dictionary = _manifest.get_or_add("swaps", {})
+	for scan in swaps:
+		swaps[scan].erase("buildings")
+	for scan in other.get("swaps", {}):
+		var group: Dictionary = other["swaps"][scan]["buildings"].duplicate()
+		group["file"] = buildings_dir.path_join(group["file"])
+		swaps.get_or_add(scan, {})["buildings"] = group
+
+func _same_grid(other: Dictionary) -> bool:
+	if not is_equal_approx(float(other.get("tile_size", 0.0)), _tile_size):
+		return false
+	for key in ["world_origin", "grid_origin"]:
+		var a: Array = _manifest.get(key, [0.0, 0.0])
+		var b: Array = other.get(key, [0.0, 0.0])
+		if absf(a[0] - b[0]) > 0.001 or absf(a[1] - b[1]) > 0.001:
+			return false
+	return true
+
+func _path(file: String) -> String:
+	return file if file.begins_with("res://") else tiles_dir + file
 
 func _load_species() -> void:
 	var species: Dictionary = _manifest.get("species", {})
@@ -131,21 +183,48 @@ func _get_camera() -> Camera3D:
 		return c
 	return get_viewport().get_camera_3d()
 
-## Is a sphere (world space) at least partly inside the view? Works in camera space, camera looks along -z.
-func _in_view(inv: Transform3D, center: Vector3, r: float, tan_h: float, tan_v: float) -> bool:
-	var c := inv * center
-	var d := -c.z
-	var nh := sqrt(1.0 + tan_h * tan_h)
-	var nv := sqrt(1.0 + tan_v * tan_v)
-	if (c.x - tan_h * d) / nh > r:
-		return false
-	if (-c.x - tan_h * d) / nh > r:
-		return false
-	if (c.y - tan_v * d) / nv > r:
-		return false
-	if (-c.y - tan_v * d) / nv > r:
-		return false
-	return d + r > 0.0
+## The camera's view as outward normals: a box is outside when it is completely on the outer side of one of them.
+func _view_normals(cam: Camera3D) -> Array[Vector3]:
+	var vsize := cam.get_viewport().get_visible_rect().size
+	var aspect := vsize.x / maxf(vsize.y, 1.0)
+	var half := deg_to_rad(cam.fov) * 0.5
+	var half_h := half
+	var half_v := half
+	if cam.keep_aspect == Camera3D.KEEP_HEIGHT:
+		half_h = atan(tan(half) * aspect)
+	else:
+		half_v = atan(tan(half) / aspect)
+	var margin := deg_to_rad(view_margin_degrees)
+	var tan_h := tan(minf(half_h + margin, 1.5))
+	var tan_v := tan(minf(half_v + margin, 1.5))
+	var b := cam.global_transform.basis.orthonormalized()
+	return [b.x + b.z * tan_h, -b.x + b.z * tan_h, b.y + b.z * tan_v, -b.y + b.z * tan_v, b.z]
+
+func _in_view(normals: Array[Vector3], eye: Vector3, box: AABB) -> bool:
+	var half := box.size * 0.5
+	var to := box.position + half - eye
+	for n in normals:
+		if n.dot(to) > n.abs().dot(half):
+			return false
+	return true
+
+## Horizontal distance from a point to a box, 0 above or below it.
+func _distance(p: Vector3, box: AABB) -> float:
+	var q := p.clamp(box.position, box.end)
+	return Vector2(p.x - q.x, p.z - q.z).length()
+
+## The space that one class of a tile takes up. Buildings go whole into a tile, so they can reach outside it.
+func _tile_box(tile: Dictionary, cls: String) -> AABB:
+	var pos: Array = tile["pos"]
+	var at := Vector3(pos[0], pos[1], pos[2])
+	var b: Array = tile.get("bounds", {}).get(cls, [])
+	if b.size() == 6:
+		return AABB(at + Vector3(b[0], b[1], b[2]), Vector3(b[3] - b[0], b[4] - b[1], b[5] - b[2]))
+	return _flat_box(at, _tile_size * (1.0 if cls == "buildings" else 0.5))
+
+func _flat_box(at: Vector3, reach: float) -> AABB:
+	var half := Vector3(reach, tile_height_half, reach)
+	return AABB(Vector3(at.x, tile_height_center, at.z) - half, half * 2.0)
 
 ## Decides what to do with one tile / group of one class: load it, keep it, or free it after the delay.
 func _consider(id: String, d: float, r: float, vis: bool, path: String, pos: Array, wanted: Array, now: int) -> void:
@@ -170,43 +249,27 @@ func _update_tiles() -> void:
 	if persp and fov_adapts_radius:
 		_zoom_scale = clampf(tan(deg_to_rad(reference_fov) * 0.5) / tan(deg_to_rad(cam.fov) * 0.5),
 				min_radius_scale, max_radius_scale)
-	var cull := use_frustum_culling and persp
-	var inv := Transform3D.IDENTITY
-	var tan_h := 0.0
-	var tan_v := 0.0
-	if cull:
-		inv = cam.global_transform.affine_inverse()
-		var vsize := cam.get_viewport().get_visible_rect().size
-		var aspect := vsize.x / maxf(vsize.y, 1.0)
-		var half := deg_to_rad(cam.fov) * 0.5
-		var half_h := half
-		var half_v := half
-		if cam.keep_aspect == Camera3D.KEEP_HEIGHT:
-			half_h = atan(tan(half) * aspect)
-		else:
-			half_v = atan(tan(half) / aspect)
-		var margin := deg_to_rad(view_margin_degrees)
-		tan_h = tan(minf(half_h + margin, 1.5))
-		tan_v = tan(minf(half_v + margin, 1.5))
+	var normals: Array[Vector3] = []
+	if use_frustum_culling and persp:
+		normals = _view_normals(cam)
 
 	var now := Time.get_ticks_msec()
 	var wanted := []
 	var tiles: Dictionary = _manifest["tiles"]
-	var tile_r := sqrt(pow(_tile_size * 0.7071, 2.0) + tile_height_half * tile_height_half)
 	_stat_total = tiles.size()
 	_stat_in_view = 0
 	for key in tiles:
 		var tile: Dictionary = tiles[key]
-		var pos: Array = tile["pos"]
-		var d := Vector2(p.x - pos[0], p.z - pos[2]).length() - _tile_size * 0.7071
-		var vis := true
-		if cull:
-			vis = d < safety_radius or _in_view(inv, Vector3(pos[0], tile_height_center, pos[2]), tile_r, tan_h, tan_v)
-		if vis:
-			_stat_in_view += 1
+		var any_visible := false
 		for cls in tile["files"]:
+			var box := _tile_box(tile, cls)
+			var d := _distance(p, box)
+			var vis := normals.is_empty() or d < safety_radius or _in_view(normals, cam.global_position, box)
+			any_visible = any_visible or vis
 			var r: float = float(radius.get(cls, 1000.0)) * _zoom_scale
-			_consider(key + "|" + cls, d, r, vis, tiles_dir + String(tile["files"][cls]), pos, wanted, now)
+			_consider(key + "|" + cls, d, r, vis, _path(tile["files"][cls]), tile["pos"], wanted, now)
+		if any_visible:
+			_stat_in_view += 1
 
 	# swap groups: the placeholders that a georeferenced scan replaces
 	var swaps: Dictionary = _manifest.get("swaps", {})
@@ -215,16 +278,13 @@ func _update_tiles() -> void:
 		for cls in groups:
 			var g: Dictionary = groups[cls]
 			var gpos: Array = g["pos"]
-			var grad := float(g.get("radius", 0.0))
 			var gid := "swap_" + String(scan) + "|" + String(cls)
 			_swap_scan[gid] = String(scan)
-			var gd := Vector2(p.x - gpos[0], p.z - gpos[2]).length() - grad
-			var gvis := true
-			if cull:
-				var sr := sqrt(grad * grad + tile_height_half * tile_height_half)
-				gvis = gd < safety_radius or _in_view(inv, Vector3(gpos[0], tile_height_center, gpos[2]), sr, tan_h, tan_v)
+			var box := _flat_box(Vector3(gpos[0], 0.0, gpos[2]), float(g.get("radius", 0.0)))
+			var gd := _distance(p, box)
+			var gvis := normals.is_empty() or gd < safety_radius or _in_view(normals, cam.global_position, box)
 			var gr: float = float(radius.get(cls, 1000.0)) * _zoom_scale
-			_consider(gid, gd, gr, gvis, tiles_dir + String(g["file"]), gpos, wanted, now)
+			_consider(gid, gd, gr, gvis, _path(g["file"]), gpos, wanted, now)
 
 	wanted.sort_custom(func(a, b): return a[0] < b[0])
 	for w in wanted:
