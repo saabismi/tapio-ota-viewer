@@ -5,15 +5,30 @@ extends Node3D
 ## Clear this to see the buildings of tiles_dir.
 @export var buildings_dir := "res://tiles_wallroofer/"
 @export var focus: Node3D
-@export var radius := {
-	"terrain": 2000.0, "water": 2000.0, "paved": 1500.0, "unpaved": 1500.0,
-	"buildings": 1000.0, "furniture": 800.0, "trees": 1000.0, "forest": 1000.0,
-}
 @export var unload_margin := 150.0
 @export var update_interval := 0.25
 @export var max_pending := 8
 @export var max_instances_per_frame := 2
 
+
+@export_group("Load distance")
+
+## How far each class is loaded (metres) when the camera is near the ground, where trees and buildings block the view.
+@export var radius_low := {
+	"terrain": 600.0, "water": 1500.0, "paved": 500.0, "unpaved": 400.0,
+	"buildings": 600.0, "furniture": 150.0, "trees": 350.0, "forest": 300.0,
+}
+## The same when the camera is high up. Distances between low_height and high_height change gradually.
+@export var radius_high := {
+	"terrain": 4000.0, "water": 4000.0, "paved": 1500.0, "unpaved": 1200.0,
+	"buildings": 3000.0, "furniture": 150.0, "trees": 1000.0, "forest": 800.0,
+}
+## Camera height above ground_level (metres) up to which radius_low is used.
+@export var low_height := 15.0
+## Camera height above ground_level (metres) from which radius_high is used.
+@export var high_height := 250.0
+## Typical ground height of the area (N2000 metres).
+@export var ground_level := 10.0
 
 @export_group("View culling")
 
@@ -208,10 +223,14 @@ func _in_view(normals: Array[Vector3], eye: Vector3, box: AABB) -> bool:
 			return false
 	return true
 
-## Horizontal distance from a point to a box, 0 above or below it.
+## Distance from a point to the nearest part of a box. Height counts, so small things are left out when seen from high up.
 func _distance(p: Vector3, box: AABB) -> float:
-	var q := p.clamp(box.position, box.end)
-	return Vector2(p.x - q.x, p.z - q.z).length()
+	return p.distance_to(p.clamp(box.position, box.end))
+
+## How far a class is loaded from this height.
+func _load_radius(cls: String, height: float) -> float:
+	var t := smoothstep(low_height, high_height, height)
+	return lerpf(float(radius_low.get(cls, 500.0)), float(radius_high.get(cls, 1000.0)), t) * _zoom_scale
 
 ## The space that one class of a tile takes up. Buildings go whole into a tile, so they can reach outside it.
 func _tile_box(tile: Dictionary, cls: String) -> AABB:
@@ -243,6 +262,7 @@ func _consider(id: String, d: float, r: float, vis: bool, path: String, pos: Arr
 
 func _update_tiles() -> void:
 	var p := focus.global_position
+	var height := p.y - ground_level
 	var cam := _get_camera()
 	var persp := cam != null and cam.projection == Camera3D.PROJECTION_PERSPECTIVE
 	_zoom_scale = 1.0
@@ -266,7 +286,7 @@ func _update_tiles() -> void:
 			var d := _distance(p, box)
 			var vis := normals.is_empty() or d < safety_radius or _in_view(normals, cam.global_position, box)
 			any_visible = any_visible or vis
-			var r: float = float(radius.get(cls, 1000.0)) * _zoom_scale
+			var r := _load_radius(cls, height)
 			_consider(key + "|" + cls, d, r, vis, _path(tile["files"][cls]), tile["pos"], wanted, now)
 		if any_visible:
 			_stat_in_view += 1
@@ -283,7 +303,7 @@ func _update_tiles() -> void:
 			var box := _flat_box(Vector3(gpos[0], 0.0, gpos[2]), float(g.get("radius", 0.0)))
 			var gd := _distance(p, box)
 			var gvis := normals.is_empty() or gd < safety_radius or _in_view(normals, cam.global_position, box)
-			var gr: float = float(radius.get(cls, 1000.0)) * _zoom_scale
+			var gr := _load_radius(cls, height)
 			_consider(gid, gd, gr, gvis, _path(g["file"]), gpos, wanted, now)
 
 	wanted.sort_custom(func(a, b): return a[0] < b[0])

@@ -39,15 +39,6 @@ directional_shadow_max_distance = 400.0
 [node name="Tiles" type="Node3D" parent="." unique_id=126943241 node_paths=PackedStringArray("focus", "model_placer")]
 script = ExtResource("1_ig7tw")
 focus = NodePath("../Camera3D")
-radius = {
-"buildings": 1000.0,
-"furniture": 1000.0,
-"paved": 1000.0,
-"terrain": 1000.0,
-"trees": 1000.0,
-"unpaved": 1000.0,
-"water": 1000.0
-}
 terrain_material = ExtResource("2_0xm2m")
 paved_material = SubResource("StandardMaterial3D_lquwl")
 unpaved_material = SubResource("StandardMaterial3D_cpkck")
