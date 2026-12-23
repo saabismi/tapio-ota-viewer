@@ -11,6 +11,27 @@ extends Node3D
 @export var max_pending := 8
 @export var max_instances_per_frame := 2
 
+
+@export_group("View culling")
+
+## Load only the tiles inside the camera view (frustum) plus the safety radius. Focus must be the Camera3D.
+@export var use_frustum_culling := true
+## Tiles closer than this (metres, to the tile edge) are kept whichever way the camera looks.
+@export var safety_radius := 100.0
+## The view is widened by this many degrees on every side, so small turns do not show missing tiles.
+@export var view_margin_degrees := 10.0
+## A tile that left the view or range is freed only after this many seconds.
+@export var unload_delay := 5.0
+## Approximate height range of a tile's contents (N2000 metres): centre and half range.
+@export var tile_height_center := 15.0
+@export var tile_height_half := 40.0
+@export_subgroup("FOV adaptation")
+## Scale the load distances with the field of view: a smaller FOV reaches further, a wider FOV less far.
+@export var fov_adapts_radius := true
+@export var reference_fov := 75.0
+@export var min_radius_scale := 0.5
+@export var max_radius_scale := 3.0
+
 @export_group("Material overrides (optional)")
 @export var terrain_material: Material
 @export var paved_material: Material
@@ -32,12 +53,16 @@ extends Node3D
 
 var _manifest := {}
 var _tile_size := 500.0
-var _loaded := {}      # "key|class" -> Node3D
-var _pending := {}     # "key|class" -> {"path", "pos", "json"}
-var _failed := {}      # "key|class" -> true, never retried until the game restarts
-var _swap_scan := {}   # swap group id -> scan id
+var _loaded := {}       # "key|class" -> Node3D
+var _pending := {}      # "key|class" -> {"path", "pos", "json"}
+var _failed := {}       # "key|class" -> true, never retried until the game restarts
+var _cull_since := {}   # "key|class" -> time (ms) when it stopped being wanted
+var _swap_scan := {}    # swap group id -> scan id
 var _overrides := {}
 var _species_meshes := {}   # species name -> Mesh
+var _zoom_scale := 1.0
+var _stat_in_view := 0
+var _stat_total := 0
 var _t := 0.0
 
 func _ready() -> void:
@@ -100,22 +125,89 @@ func _process(delta: float) -> void:
 		_t = 0.0
 		_update_tiles()
 
+func _get_camera() -> Camera3D:
+	var c := focus as Camera3D
+	if c != null:
+		return c
+	return get_viewport().get_camera_3d()
+
+## Is a sphere (world space) at least partly inside the view? Works in camera space, camera looks along -z.
+func _in_view(inv: Transform3D, center: Vector3, r: float, tan_h: float, tan_v: float) -> bool:
+	var c := inv * center
+	var d := -c.z
+	var nh := sqrt(1.0 + tan_h * tan_h)
+	var nv := sqrt(1.0 + tan_v * tan_v)
+	if (c.x - tan_h * d) / nh > r:
+		return false
+	if (-c.x - tan_h * d) / nh > r:
+		return false
+	if (c.y - tan_v * d) / nv > r:
+		return false
+	if (-c.y - tan_v * d) / nv > r:
+		return false
+	return d + r > 0.0
+
+## Decides what to do with one tile / group of one class: load it, keep it, or free it after the delay.
+func _consider(id: String, d: float, r: float, vis: bool, path: String, pos: Array, wanted: Array, now: int) -> void:
+	var margin := unload_margin if _loaded.has(id) else 0.0
+	if vis and d < r + margin:
+		_cull_since.erase(id)
+		if d < r and not _loaded.has(id) and not _pending.has(id) and not _failed.has(id):
+			wanted.append([d, id, path, pos])
+	elif _loaded.has(id):
+		if not _cull_since.has(id):
+			_cull_since[id] = now
+		elif now - int(_cull_since[id]) > int(unload_delay * 1000.0):
+			_loaded[id].queue_free()
+			_loaded.erase(id)
+			_cull_since.erase(id)
+
 func _update_tiles() -> void:
 	var p := focus.global_position
+	var cam := _get_camera()
+	var persp := cam != null and cam.projection == Camera3D.PROJECTION_PERSPECTIVE
+	_zoom_scale = 1.0
+	if persp and fov_adapts_radius:
+		_zoom_scale = clampf(tan(deg_to_rad(reference_fov) * 0.5) / tan(deg_to_rad(cam.fov) * 0.5),
+				min_radius_scale, max_radius_scale)
+	var cull := use_frustum_culling and persp
+	var inv := Transform3D.IDENTITY
+	var tan_h := 0.0
+	var tan_v := 0.0
+	if cull:
+		inv = cam.global_transform.affine_inverse()
+		var vsize := cam.get_viewport().get_visible_rect().size
+		var aspect := vsize.x / maxf(vsize.y, 1.0)
+		var half := deg_to_rad(cam.fov) * 0.5
+		var half_h := half
+		var half_v := half
+		if cam.keep_aspect == Camera3D.KEEP_HEIGHT:
+			half_h = atan(tan(half) * aspect)
+		else:
+			half_v = atan(tan(half) / aspect)
+		var margin := deg_to_rad(view_margin_degrees)
+		tan_h = tan(minf(half_h + margin, 1.5))
+		tan_v = tan(minf(half_v + margin, 1.5))
+
+	var now := Time.get_ticks_msec()
 	var wanted := []
-	for key in _manifest["tiles"]:
-		var tile: Dictionary = _manifest["tiles"][key]
+	var tiles: Dictionary = _manifest["tiles"]
+	var tile_r := sqrt(pow(_tile_size * 0.7071, 2.0) + tile_height_half * tile_height_half)
+	_stat_total = tiles.size()
+	_stat_in_view = 0
+	for key in tiles:
+		var tile: Dictionary = tiles[key]
 		var pos: Array = tile["pos"]
 		var d := Vector2(p.x - pos[0], p.z - pos[2]).length() - _tile_size * 0.7071
+		var vis := true
+		if cull:
+			vis = d < safety_radius or _in_view(inv, Vector3(pos[0], tile_height_center, pos[2]), tile_r, tan_h, tan_v)
+		if vis:
+			_stat_in_view += 1
 		for cls in tile["files"]:
-			var id: String = key + "|" + cls
-			var r: float = radius.get(cls, 1000.0)
-			if d < r:
-				if not _loaded.has(id) and not _pending.has(id) and not _failed.has(id):
-					wanted.append([d, id, tiles_dir + tile["files"][cls], pos])
-			elif d > r + unload_margin and _loaded.has(id):
-				_loaded[id].queue_free()
-				_loaded.erase(id)
+			var r: float = float(radius.get(cls, 1000.0)) * _zoom_scale
+			_consider(key + "|" + cls, d, r, vis, tiles_dir + String(tile["files"][cls]), pos, wanted, now)
+
 	# swap groups: the placeholders that a georeferenced scan replaces
 	var swaps: Dictionary = _manifest.get("swaps", {})
 	for scan in swaps:
@@ -123,16 +215,17 @@ func _update_tiles() -> void:
 		for cls in groups:
 			var g: Dictionary = groups[cls]
 			var gpos: Array = g["pos"]
+			var grad := float(g.get("radius", 0.0))
 			var gid := "swap_" + String(scan) + "|" + String(cls)
 			_swap_scan[gid] = String(scan)
-			var gd := Vector2(p.x - gpos[0], p.z - gpos[2]).length() - float(g.get("radius", 0.0))
-			var gr: float = radius.get(cls, 1000.0)
-			if gd < gr:
-				if not _loaded.has(gid) and not _pending.has(gid) and not _failed.has(gid):
-					wanted.append([gd, gid, tiles_dir + String(g["file"]), gpos])
-			elif gd > gr + unload_margin and _loaded.has(gid):
-				_loaded[gid].queue_free()
-				_loaded.erase(gid)
+			var gd := Vector2(p.x - gpos[0], p.z - gpos[2]).length() - grad
+			var gvis := true
+			if cull:
+				var sr := sqrt(grad * grad + tile_height_half * tile_height_half)
+				gvis = gd < safety_radius or _in_view(inv, Vector3(gpos[0], tile_height_center, gpos[2]), sr, tan_h, tan_v)
+			var gr: float = float(radius.get(cls, 1000.0)) * _zoom_scale
+			_consider(gid, gd, gr, gvis, tiles_dir + String(g["file"]), gpos, wanted, now)
+
 	wanted.sort_custom(func(a, b): return a[0] < b[0])
 	for w in wanted:
 		if _pending.size() >= max_pending:

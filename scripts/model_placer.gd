@@ -10,16 +10,17 @@ extends Node3D
 @export var load_radius_multiplier := 1.0
 @export var cast_shadows := true
 ## false = fitted placement (true position + seam fit + lift + nudge from models.json), true = surveyed position only
+
+## True while the scan's model is in the scene; the tile streamer hides its placeholders then.
+func is_scan_loaded(id: String) -> bool:
+	return _loaded.has(id)
+
 @export var show_true_positions := false:
 	set(value):
 		show_true_positions = value
 		_refresh_transforms()
 ## Replaces the scale stored in models.json for a model (absolute value). Key = model id from models.json.
 @export var scale_overrides: Dictionary[String, float] = {}
-
-## True while the scan's model is in the scene; the tile streamer hides its placeholders then.
-func is_scan_loaded(id: String) -> bool:
-	return _loaded.has(id)
 
 var _wx := 0.0
 var _wy := 0.0

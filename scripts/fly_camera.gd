@@ -3,6 +3,9 @@ extends Camera3D
 @export var speed := 40.0
 @export var fast_multiplier := 5.0
 @export var mouse_sensitivity := 0.002
+@export var fov_min := 10.0
+@export var fov_max := 120.0
+@export var fov_step := 2.0
 
 func _ready() -> void:
 	near = 0.3
@@ -20,8 +23,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			speed /= 1.2
 		elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventKey and event.pressed:
+		match (event as InputEventKey).keycode:
+			KEY_ESCAPE:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			KEY_PAGEUP:
+				fov = minf(fov + fov_step, fov_max)
+			KEY_PAGEDOWN:
+				fov = maxf(fov - fov_step, fov_min)
 
 func _process(delta: float) -> void:
 	var dir := Vector3.ZERO

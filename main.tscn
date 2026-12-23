@@ -36,7 +36,7 @@ transform = Transform3D(0.8660254, 0.38302222, -0.32139382, 0, 0.64278764, 0.766
 shadow_enabled = true
 directional_shadow_max_distance = 400.0
 
-[node name="Tiles" type="Node3D" parent="." unique_id=126943241 node_paths=PackedStringArray("focus")]
+[node name="Tiles" type="Node3D" parent="." unique_id=126943241 node_paths=PackedStringArray("focus", "model_placer")]
 script = ExtResource("1_ig7tw")
 focus = NodePath("../Camera3D")
 radius = {
@@ -51,6 +51,7 @@ radius = {
 terrain_material = ExtResource("2_0xm2m")
 paved_material = SubResource("StandardMaterial3D_lquwl")
 unpaved_material = SubResource("StandardMaterial3D_cpkck")
+model_placer = NodePath("../Models")
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=388619708]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 80, 0)
