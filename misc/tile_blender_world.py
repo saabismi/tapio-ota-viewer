@@ -403,6 +403,27 @@ def prepare_and_report(mat):
             )
     return mat.name + ": " + "; ".join(parts)
 
+def bypass_adjustments(mat):
+    """Fallback for colour graphs the baker does not support: unplug the adjustment nodes in front of
+    Base Color so the glTF exporter can still follow the texture. The colour change is lost."""
+    nt = mat.node_tree
+    dropped = []
+    if nt is None:
+        return dropped
+    for bsdf in [n for n in nt.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled"]:
+        sock = bsdf.inputs["Base Color"]
+        if not sock.is_linked:
+            continue
+        node, src = sock.links[0].from_node, sock.links[0].from_socket
+        chain = []
+        while node.bl_idname in ADJUST and node.inputs["Color"].is_linked:
+            chain.append(short(node))
+            link = node.inputs["Color"].links[0]
+            node, src = link.from_node, link.from_socket
+        if chain:
+            nt.links.new(src, sock)
+            dropped.extend(chain)
+    return dropped
 
 def main():
     """Load scratch objects, prepare material copies once, then export each object."""
@@ -427,7 +448,12 @@ def main():
                 # Keep a stable name for reports and baked filenames.
                 copied.name = original.name + "__tile_export"
                 material_copies[key] = copied
-                print("MATREPORT " + prepare_and_report(copied), flush=True)
+                try:
+                    print("MATREPORT " + prepare_and_report(copied), flush=True)
+                except Exception as e:
+                    dropped = bypass_adjustments(copied)
+                    print("MATREPORT " + original.name + ": not baked (" + str(e) + "); "
+                          + ("dropped " + "+".join(dropped) if dropped else "left as is"), flush=True)
             slot.material = material_copies[key]
 
     scene = bpy.context.scene
@@ -682,6 +708,13 @@ def run(scratch_dir):
     helper_path = os.path.join(scratch_dir, "export_helper.py")
     with open(helper_path, "w") as fh:
         fh.write(HELPER)
+    try:
+        compile(HELPER, "export_helper.py", "exec")
+    except SyntaxError as e:
+        ln = e.lineno or 0
+        ctx = HELPER.splitlines()[max(0, ln - 4):ln + 2]
+        raise RuntimeError(f"Syntax error in HELPER at helper line {ln}: {e.msg}\n"
+                           + "\n".join(repr(l) for l in ctx))
 
     names_of = {cls: resolve_names(cfg) for cls, cfg in CLASSES.items()}
     owner_classes = {}
