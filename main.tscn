@@ -5,6 +5,7 @@
 [ext_resource type="Texture2D" uid="uid://cwe0k4vg2oq03" path="res://textures/sorakatto.png" id="3_1bvp3"]
 [ext_resource type="Script" uid="uid://bb8gohll45p6i" path="res://scripts/fly_camera.gd" id="3_h2yge"]
 [ext_resource type="Texture2D" uid="uid://duceviogvnns0" path="res://textures/asvaltti01_gtk.png" id="3_lquwl"]
+[ext_resource type="Texture2D" uid="uid://dl6fumgmhenwu" path="res://textures/0000.png" id="8_water"]
 [ext_resource type="Script" uid="uid://biuu0jmdcwwhj" path="res://scripts/model_placer.gd" id="6_7mycd"]
 [ext_resource type="Script" uid="uid://cffxgxsolf4m" path="res://scripts/debug_hud.gd" id="7_272bh"]
 
@@ -22,9 +23,22 @@ fog_density = 0.0004
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lquwl"]
 albedo_texture = ExtResource("3_lquwl")
+uv1_scale = Vector3(0.25, 0.25, 0.25)
+uv1_triplanar = true
+uv1_world_triplanar = true
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cpkck"]
 albedo_texture = ExtResource("3_1bvp3")
+uv1_scale = Vector3(0.25, 0.25, 0.25)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_water"]
+albedo_texture = ExtResource("8_water")
+roughness = 0.5
+uv1_scale = Vector3(0.125, 0.125, 0.125)
+uv1_triplanar = true
+uv1_world_triplanar = true
 
 [node name="main" type="Node3D" unique_id=1804629974]
 
@@ -42,6 +56,7 @@ focus = NodePath("../Camera3D")
 terrain_material = ExtResource("2_0xm2m")
 paved_material = SubResource("StandardMaterial3D_lquwl")
 unpaved_material = SubResource("StandardMaterial3D_cpkck")
+water_material = SubResource("StandardMaterial3D_water")
 model_placer = NodePath("../Models")
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=388619708]
