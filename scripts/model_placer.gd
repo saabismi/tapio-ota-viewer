@@ -1,10 +1,13 @@
 extends Node3D
-## Places georeferenced scan models (GLB) described in tiles/models.json.
+## Places georeferenced scan models (GLB) described in tiles/models.json, and own models that wallroofer has
+## georeferenced, described in tiles_wallroofer/models.json.
 ## Keys while running: T = toggle true / fitted placement, R = reload models.json, G = go to the next scan.
 
 @export var focus: Node3D
 @export var tiles_dir := "res://tiles/"
 @export var models_dir := "res://models/"
+## Folder with the output of wallroofer. Its models.json and models/ are used in addition to the ones above.
+@export var wallroofer_dir := "res://tiles_wallroofer/"
 @export var unload_margin := 100.0
 @export var update_interval := 0.5
 @export var load_radius_multiplier := 1.0
@@ -56,20 +59,37 @@ func _ready() -> void:
 	_t = update_interval
 
 func _load_models_json() -> bool:
-	var f := FileAccess.open(tiles_dir.path_join("models.json"), FileAccess.READ)
-	if f == null:
-		push_warning("models.json not found in " + tiles_dir + ", no scans will be placed")
+	var models := {}
+	var crs := {}
+	for source in [[tiles_dir, models_dir], [wallroofer_dir, wallroofer_dir.path_join("models")]]:
+		var d := _read_models_json(source[0])
+		if d.is_empty():
+			continue
+		if crs.is_empty():
+			crs = d["crs"]
+		elif not _same_crs(crs, d["crs"]):
+			push_error("models.json in %s has another map origin than the one in %s, its models are not placed" % [source[0], tiles_dir])
+			continue
+		for id in d.get("models", {}):
+			if models.has(id):
+				push_warning("Model '%s' is in both models.json files, the one in %s is used" % [id, tiles_dir])
+				continue
+			models[id] = d["models"][id]
+			models[id]["path"] = String(source[1]).path_join(String(models[id]["file"]))
+	if crs.is_empty():
+		push_warning("No models.json found, no scans will be placed")
 		return false
-	var data: Variant = JSON.parse_string(f.get_as_text())
-	if typeof(data) != TYPE_DICTIONARY or not (data as Dictionary).has("crs"):
-		push_error("models.json is invalid or has no 'crs' section")
-		return false
-	var d: Dictionary = data
-	var crs: Dictionary = d["crs"]
 	_crs_e = float(crs["origin_e"])
 	_crs_n = float(crs["origin_n"])
 	_z_off = float(crs.get("z_offset", 0.0))
-	_models = d.get("models", {})
+	_models = models
+	for id in _loaded.keys():
+		if not _models.has(id):
+			_loaded[id].queue_free()
+			_loaded.erase(id)
+	for id in _pending.keys():
+		if not _models.has(id):
+			_pending.erase(id)
 	_rects.clear()
 	for id in _models:
 		_rects[id] = _footprint_rect(id)
@@ -79,6 +99,21 @@ func _load_models_json() -> bool:
 			id, pos, float(info["true"]["yaw_deg"]), float(info["true"]["scale"]),
 			float(info.get("load_radius", 300.0)), String(info["file"])])
 	return true
+
+func _read_models_json(dir: String) -> Dictionary:
+	var f := FileAccess.open(dir.path_join("models.json"), FileAccess.READ) if dir != "" else null
+	if f == null:
+		return {}
+	var data: Variant = JSON.parse_string(f.get_as_text())
+	if typeof(data) != TYPE_DICTIONARY or not (data as Dictionary).has("crs"):
+		push_error("models.json in %s is invalid or has no 'crs' section" % dir)
+		return {}
+	return data
+
+func _same_crs(a: Dictionary, b: Dictionary) -> bool:
+	return absf(float(a["origin_e"]) - float(b["origin_e"])) < 0.001 \
+			and absf(float(a["origin_n"]) - float(b["origin_n"])) < 0.001 \
+			and absf(float(a.get("z_offset", 0.0)) - float(b.get("z_offset", 0.0))) < 0.001
 
 ## Position and orientation of a model in Godot coordinates.
 func _placement(id: String) -> Transform3D:
@@ -154,7 +189,7 @@ func _update_models() -> void:
 		var r := float(entry.get("load_radius", 300.0)) * load_radius_multiplier
 		if d < r:
 			if not _loaded.has(id) and not _pending.has(id) and not _failed.has(id):
-				var path := models_dir.path_join(String(entry["file"]))
+				var path := String(entry["path"])
 				if not ResourceLoader.exists(path):
 					_failed[id] = true
 					push_warning("Model file not found or not imported yet: " + path)
