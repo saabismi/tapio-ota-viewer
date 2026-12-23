@@ -17,6 +17,10 @@ extends Node3D
 ## Replaces the scale stored in models.json for a model (absolute value). Key = model id from models.json.
 @export var scale_overrides: Dictionary[String, float] = {}
 
+## True while the scan's model is in the scene; the tile streamer hides its placeholders then.
+func is_scan_loaded(id: String) -> bool:
+	return _loaded.has(id)
+
 var _wx := 0.0
 var _wy := 0.0
 var _crs_e := 0.0

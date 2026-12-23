@@ -4,7 +4,7 @@ extends Node3D
 @export var focus: Node3D
 @export var radius := {
 	"terrain": 2000.0, "water": 2000.0, "paved": 1500.0, "unpaved": 1500.0,
-	"buildings": 1000.0, "furniture": 800.0, "trees": 1000.0,
+	"buildings": 1000.0, "furniture": 800.0, "trees": 1000.0, "forest": 1000.0,
 }
 @export var unload_margin := 150.0
 @export var update_interval := 0.25
@@ -20,16 +20,22 @@ extends Node3D
 @export_group("Instanced classes (trees, furniture)")
 @export var cast_shadows := false
 @export var foliage_alpha_scissor := true
-## Replace the mesh of a species. Key = species name printed in the Output panel at start, e.g. "trees_Birch2".
+## Replace the mesh of a species. Key = species name printed in the Output panel at start, e.g. "trees_8".
 @export var mesh_overrides: Dictionary[String, Mesh] = {}
 ## Optional extra transform applied to every instance of a species (scale / offset fix for a replacement mesh).
 @export var mesh_corrections: Dictionary[String, Transform3D] = {}
 
+@export_group("Scan swap")
+## The node with model_placer.gd. While a scan is loaded, the placeholder buildings and vegetation
+## that it replaces are hidden.
+@export var model_placer: Node
+
 var _manifest := {}
 var _tile_size := 500.0
-var _loaded := {}     # "key|class" -> Node3D
-var _pending := {}    # "key|class" -> {"path", "pos", "json"}
-var _failed := {}     # "key|class" -> true, never retried until the game restarts
+var _loaded := {}      # "key|class" -> Node3D
+var _pending := {}     # "key|class" -> {"path", "pos", "json"}
+var _failed := {}      # "key|class" -> true, never retried until the game restarts
+var _swap_scan := {}   # swap group id -> scan id
 var _overrides := {}
 var _species_meshes := {}   # species name -> Mesh
 var _t := 0.0
@@ -88,6 +94,7 @@ func _apply_cutout(mesh: Mesh) -> void:
 
 func _process(delta: float) -> void:
 	_poll_pending()
+	_update_swap_visibility()
 	_t += delta
 	if _t >= update_interval and focus != null:
 		_t = 0.0
@@ -109,6 +116,23 @@ func _update_tiles() -> void:
 			elif d > r + unload_margin and _loaded.has(id):
 				_loaded[id].queue_free()
 				_loaded.erase(id)
+	# swap groups: the placeholders that a georeferenced scan replaces
+	var swaps: Dictionary = _manifest.get("swaps", {})
+	for scan in swaps:
+		var groups: Dictionary = swaps[scan]
+		for cls in groups:
+			var g: Dictionary = groups[cls]
+			var gpos: Array = g["pos"]
+			var gid := "swap_" + String(scan) + "|" + String(cls)
+			_swap_scan[gid] = String(scan)
+			var gd := Vector2(p.x - gpos[0], p.z - gpos[2]).length() - float(g.get("radius", 0.0))
+			var gr: float = radius.get(cls, 1000.0)
+			if gd < gr:
+				if not _loaded.has(gid) and not _pending.has(gid) and not _failed.has(gid):
+					wanted.append([gd, gid, tiles_dir + String(g["file"]), gpos])
+			elif gd > gr + unload_margin and _loaded.has(gid):
+				_loaded[gid].queue_free()
+				_loaded.erase(gid)
 	wanted.sort_custom(func(a, b): return a[0] < b[0])
 	for w in wanted:
 		if _pending.size() >= max_pending:
@@ -123,6 +147,15 @@ func _update_tiles() -> void:
 		else:
 			_failed[w[1]] = true
 			push_warning("Cannot load %s (not imported yet?)" % path)
+
+func _update_swap_visibility() -> void:
+	for id in _swap_scan:
+		if not _loaded.has(id):
+			continue
+		var shown := false
+		if model_placer != null and model_placer.has_method("is_scan_loaded"):
+			shown = bool(model_placer.call("is_scan_loaded", _swap_scan[id]))
+		(_loaded[id] as Node3D).visible = not shown
 
 func _poll_pending() -> void:
 	var instanced := 0

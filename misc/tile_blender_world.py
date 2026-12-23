@@ -1,4 +1,5 @@
 import bpy, bmesh, collections, gc, json, math, os, re, shutil, subprocess, tempfile, time
+import numpy as np
 from mathutils import Vector, Matrix
 
 # Commandline usage: .\blender -b city.blend -P tile_city.py (run
@@ -13,6 +14,9 @@ ONLY = None                             # e.g. {"trees", "furniture"} to export 
 MAX_PER_BATCH = 1500                    # 'object' mode classes: max placements held in memory per batch
 REUSE_GRID = True                       # reuse tile grid + world origin from an existing manifest.json
 REMOVE_OLD_MESH_TILES = False           # delete old t??_??_<class>.gltf/.bin of classes exported as 'instances'
+SWAP_CLASSES = {"buildings", "forest"}  # classes whose parts inside a scan's coverage go into per-scan swap groups
+SWAP_MIN_FRACTION = 0.5                 # a building is swapped when at least this share of it lies inside the coverage
+SWAP_REVIEW_FRACTION = 0.1              # buildings between this and the limit above are only listed in the log
 
 # Each class points to an object ("object") or a collection ("collection").
 # A value can be one name or a list of names, e.g. "object": ["katuvalot_helper", "kadunkalusteet_helper"].
@@ -699,6 +703,98 @@ def grid_from_manifest(old):
     return None
 
 
+def in_mask(scan, x, y):
+    """Boolean array: which points (numpy arrays of Blender x and y) lie inside the scan's coverage."""
+    mask = scan["mask"]
+    ny, nx = mask.shape
+    i = np.floor((x - scan["gx"]) / scan["cell"]).astype(np.int64)
+    j = np.floor((y - scan["gy"]) / scan["cell"]).astype(np.int64)
+    ok = (i >= 0) & (i < nx) & (j >= 0) & (j < ny)
+    out = np.zeros(len(x), dtype=bool)
+    out[ok] = mask[j[ok], i[ok]]
+    return out
+
+
+def load_scans():
+    """Coverage masks of the georeferenced scans in models.json, in Blender x/y coordinates."""
+    scans = {}
+    if not SWAP_CLASSES:
+        return scans
+    path = os.path.join(OUT_DIR, "models.json")
+    if not os.path.exists(path):
+        log("no models.json in the output folder: no scan swap groups will be made")
+        return scans
+    with open(path) as fh:
+        data = json.load(fh)
+    crs = data.get("crs", {})
+    if "origin_e" not in crs or "origin_n" not in crs:
+        log("WARNING: models.json has no 'crs' origin; scan swap groups skipped")
+        return scans
+    ce, cn = float(crs["origin_e"]), float(crs["origin_n"])
+    scn = bpy.context.scene
+    if "crs x" in scn and "crs y" in scn and (abs(float(scn["crs x"]) - ce) > 1e-6
+                                              or abs(float(scn["crs y"]) - cn) > 1e-6):
+        log("WARNING: the scene origin (crs x / crs y) differs from the one stored in models.json; "
+            "scan swap groups skipped")
+        return scans
+    for sid, m in data.get("models", {}).items():
+        fp = m.get("footprint") or {}
+        rows = fp.get("rows") or []
+        if not rows:
+            log(f"scan '{sid}': no footprint in models.json, skipped")
+            continue
+        cell = float(fp["cell"])
+        nudge = m.get("nudge", [0.0, 0.0, 0.0])
+        j0 = min(r[0] for r in rows)
+        j1 = max(r[0] for r in rows)
+        i0 = min(run[0] for r in rows for run in r[1])
+        i1 = max(run[1] for r in rows for run in r[1])
+        mask = np.zeros((j1 - j0 + 1, i1 - i0), dtype=bool)
+        for j, runs in rows:
+            for a, b in runs:
+                mask[j - j0, a - i0:b - i0] = True
+        gx = float(fp["origin_e"]) - ce + float(nudge[0]) + i0 * cell
+        gy = float(fp["origin_n"]) - cn + float(nudge[1]) + j0 * cell
+        x1 = gx + mask.shape[1] * cell
+        y1 = gy + mask.shape[0] * cell
+        scans[sid] = {"mask": mask, "cell": cell, "gx": gx, "gy": gy, "x0": gx, "y0": gy, "x1": x1, "y1": y1,
+                      "cx": (gx + x1) / 2, "cy": (gy + y1) / 2}
+        log(f"scan '{sid}': coverage {mask.sum() * cell * cell:.0f} m2, "
+            f"x {gx:.1f}..{x1:.1f}, y {gy:.1f}..{y1:.1f} (Blender coordinates)")
+    return scans
+
+
+def covered_fraction(bm, scan):
+    """Share of the object's top-down projected area that lies inside the scan's coverage."""
+    bm.normal_update()
+    xs, ys, ws = [], [], []
+    for f in bm.faces:
+        w = f.calc_area() * abs(f.normal.z)
+        if w <= 1e-9:
+            continue
+        c = f.calc_center_median()
+        xs.append(c.x)
+        ys.append(c.y)
+        ws.append(w)
+    if not ws:
+        return 0.0
+    w = np.array(ws)
+    inside = in_mask(scan, np.array(xs), np.array(ys))
+    return float(w[inside].sum() / w.sum())
+
+
+def swap_scan_for(bm, box, scans):
+    """(scan id, covered fraction) of the scan that covers most of this object, or (None, 0)."""
+    best_id, best = None, 0.0
+    for sid, sc in scans.items():
+        if box[1] < sc["x0"] or box[0] > sc["x1"] or box[3] < sc["y0"] or box[2] > sc["y1"]:
+            continue
+        fr = covered_fraction(bm, sc)
+        if fr > best:
+            best_id, best = sid, fr
+    return best_id, best
+
+
 def run(scratch_dir):
     if not bpy.data.filepath:
         raise RuntimeError("Save the .blend first: the output folder is relative to it")
@@ -820,6 +916,9 @@ def run(scratch_dir):
     manifest["grid_origin"] = [ox, oy]
     manifest.setdefault("tiles", {})
     manifest.setdefault("species", {})
+    manifest.setdefault("swaps", {})
+
+    scans = load_scans()
 
     def centre(key):
         return Vector((ox + (key[0] + 0.5) * T, oy + (key[1] + 0.5) * T, 0.0))
@@ -829,12 +928,16 @@ def run(scratch_dir):
             json.dump(manifest, fh, indent=1)
 
     def clear_class(cls):
-        """Remove the class's entries from the manifest before it is exported again."""
+        """Remove the class's entries (tiles and swap groups) from the manifest before it is exported again."""
         for k in list(manifest["tiles"].keys()):
             files = manifest["tiles"][k]["files"]
             files.pop(cls, None)
             if not files:
                 del manifest["tiles"][k]
+        for sid in list(manifest["swaps"].keys()):
+            manifest["swaps"][sid].pop(cls, None)
+            if not manifest["swaps"][sid]:
+                del manifest["swaps"][sid]
 
     def remove_old_mesh_tiles(cls):
         pat = re.compile(rf"^t-?\d+_-?\d+_{re.escape(cls)}\.(gltf|glb|bin)$")
@@ -976,9 +1079,29 @@ def run(scratch_dir):
                 else:
                     log(f"  WARNING {cls}: species mesh '{k}' was not written")
 
-            # 2. the transforms, grouped per tile (positions relative to the tile centre, Godot axes)
+            # 2. placements inside a scan's coverage go to that scan's swap group
+            swap_recs = {}
+            recs_main = recs
+            if cls in SWAP_CLASSES and scans and recs:
+                ids = list(scans)
+                txa = np.array([r[2] for r in recs])
+                tya = np.array([r[3] for r in recs])
+                owner_idx = np.full(len(recs), -1, dtype=np.int64)
+                for k, sid in enumerate(ids):
+                    inside = in_mask(scans[sid], txa, tya) & (owner_idx < 0)
+                    owner_idx[inside] = k
+                recs_main = []
+                for rec, k in zip(recs, owner_idx):
+                    if k < 0:
+                        recs_main.append(rec)
+                    else:
+                        swap_recs.setdefault(ids[int(k)], []).append(rec)
+                for sid, lst in swap_recs.items():
+                    log(f"{cls}: {len(lst)} placement(s) inside scan '{sid}' moved to its swap group")
+
+            # 3. the transforms, grouped per tile (positions relative to the tile centre, Godot axes)
             per_tile = {}
-            for sk, b9, tx, ty, tz in recs:
+            for sk, b9, tx, ty, tz in recs_main:
                 tk = (tidx(tx, ox), tidx(ty, oy))
                 o = AXIS @ (Vector((tx, ty, tz)) - centre(tk))
                 arr = per_tile.setdefault(tk, {}).setdefault(sk, [])
@@ -994,9 +1117,30 @@ def run(scratch_dir):
                     f"{tk[0]}_{tk[1]}", {"pos": [c.x - wx, 0.0, -(c.y - wy)], "files": {}})
                 entry["files"][cls] = fname
                 n_written += sum(len(v) // 12 for v in by_species.values())
+
+            # 4. swap groups of the scans: same format as a tile file, positions relative to the scan centre
+            n_swapped = 0
+            for sid, lst in swap_recs.items():
+                sc = scans[sid]
+                cpt = Vector((sc["cx"], sc["cy"], 0.0))
+                by_species = {}
+                rmax = 0.0
+                for sk, b9, tx, ty, tz in lst:
+                    o = AXIS @ (Vector((tx, ty, tz)) - cpt)
+                    arr = by_species.setdefault(sk, [])
+                    arr.extend(round(v, 5) for v in b9)
+                    arr.extend((round(o.x, 4), round(o.y, 4), round(o.z, 4)))
+                    rmax = max(rmax, math.hypot(o.x, o.z))
+                fname = f"swap_{sanitize(sid)}_{cls}.json"
+                with open(os.path.join(OUT_DIR, fname), "w") as fh:
+                    json.dump({"version": 1, "class": cls, "species": by_species}, fh, separators=(",", ":"))
+                manifest["swaps"].setdefault(sid, {})[cls] = {
+                    "file": fname, "pos": [sc["cx"] - wx, 0.0, -(sc["cy"] - wy)], "radius": round(rmax + 10.0, 1)}
+                n_swapped += len(lst)
             write_manifest()
             total_tiles = len(per_tile)
-            log(f"{cls}: {n_written} placements written to {total_tiles} tile file(s) (scan found {len(recs)})")
+            log(f"{cls}: {n_written + n_swapped} placements written ({n_written} to {total_tiles} tile file(s), "
+                f"{n_swapped} to swap groups); scan found {len(recs)}")
 
         elif mode == "object":
             # batched by number of placements, so memory use stays bounded
@@ -1005,6 +1149,9 @@ def run(scratch_dir):
             nb = len(batches)
             log(f"{cls}: {len(tile_counts)} tiles in {nb} batch(es), at most {MAX_PER_BATCH} placements each")
             warned = False
+            use_swap = cls in SWAP_CLASSES and bool(scans)
+            swap_tiles = {}
+            swapped_log, review_log = [], []
             for bi, batch in enumerate(batches, 1):
                 tiles = {}
                 placed = 0
@@ -1018,7 +1165,18 @@ def run(scratch_dir):
                         log(f"  WARNING {cls}: '{obj.name}' is larger than a tile and goes whole into one tile; "
                             f"use mode 'split' or 'islands' if it is a bulk mesh")
                     bm, mats = object_bm(obj, m)
-                    if bm.faces:
+                    routed = False
+                    if bm.faces and use_swap:
+                        sid, frac = swap_scan_for(bm, (x0, x1, y0, y1), scans)
+                        if sid is not None and frac >= SWAP_MIN_FRACTION:
+                            sc = scans[sid]
+                            grp = swap_tiles.setdefault(sid, {"bm": bmesh.new(), "mats": []})
+                            add_faces(grp, bm, bm.faces[:], mats, Vector((sc["cx"], sc["cy"], 0.0)))
+                            swapped_log.append(f"'{obj.original.name}' ({frac * 100:.0f}% inside '{sid}')")
+                            routed = True
+                        elif sid is not None and frac >= SWAP_REVIEW_FRACTION:
+                            review_log.append(f"'{obj.original.name}' ({frac * 100:.0f}% inside '{sid}')")
+                    if bm.faces and not routed:
                         add_faces(get_tile(tiles, key), bm, bm.faces[:], mats, centre(key))
                     bm.free()
                     placed += 1
@@ -1026,6 +1184,30 @@ def run(scratch_dir):
                 obj = None
                 log(f"{cls}: batch {bi}/{nb}: {placed} placed, {len(tiles)} tile(s)")
                 total_tiles += stage_and_export(cls, tiles, f"b{bi}")
+
+            if use_swap:
+                log(f"{cls}: {len(swapped_log)} object(s) moved to scan swap groups")
+                for s in swapped_log:
+                    log("  swapped: " + s)
+                for s in review_log:
+                    log("  review (not swapped): " + s)
+            if swap_tiles:
+                items, info = [], {}
+                for sid, grp in swap_tiles.items():
+                    stem = f"swap_{sanitize(sid)}_{cls}"
+                    name = stem + ("-col" if cls in COLLISION else "")
+                    rad = max((math.hypot(v.co.x, v.co.y) for v in grp["bm"].verts), default=0.0)
+                    items.append((name, grp["bm"], grp["mats"]))
+                    info[name] = (sid, stem, rad)
+                swap_tiles.clear()
+                written = export_items(cls, items, OUT_DIR, "swap")
+                for name in written:
+                    sid, stem, rad = info[name]
+                    sc = scans[sid]
+                    manifest["swaps"].setdefault(sid, {})[cls] = {
+                        "file": stem + EXT, "pos": [sc["cx"] - wx, 0.0, -(sc["cy"] - wy)],
+                        "radius": round(rad + 10.0, 1)}
+                write_manifest()
 
         else:   # split / islands
             tiles = {}

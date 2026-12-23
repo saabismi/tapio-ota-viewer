@@ -5,6 +5,8 @@
 [ext_resource type="Texture2D" uid="uid://cwe0k4vg2oq03" path="res://textures/sorakatto.png" id="3_1bvp3"]
 [ext_resource type="Script" uid="uid://bb8gohll45p6i" path="res://scripts/fly_camera.gd" id="3_h2yge"]
 [ext_resource type="Texture2D" uid="uid://duceviogvnns0" path="res://textures/asvaltti01_gtk.png" id="3_lquwl"]
+[ext_resource type="Script" uid="uid://biuu0jmdcwwhj" path="res://scripts/model_placer.gd" id="6_7mycd"]
+[ext_resource type="Script" uid="uid://cffxgxsolf4m" path="res://scripts/debug_hud.gd" id="7_272bh"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_lquwl"]
 
@@ -54,3 +56,13 @@ unpaved_material = SubResource("StandardMaterial3D_cpkck")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 80, 0)
 current = true
 script = ExtResource("3_h2yge")
+
+[node name="Models" type="Node3D" parent="." unique_id=1373483212 node_paths=PackedStringArray("focus")]
+script = ExtResource("6_7mycd")
+focus = NodePath("../Camera3D")
+
+[node name="DebugHUD" type="CanvasLayer" parent="." unique_id=472330689 node_paths=PackedStringArray("camera", "tile_streamer", "model_placer")]
+script = ExtResource("7_272bh")
+camera = NodePath("../Camera3D")
+tile_streamer = NodePath("../Tiles")
+model_placer = NodePath("../Models")
