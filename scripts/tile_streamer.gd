@@ -4,6 +4,9 @@ extends Node3D
 ## Folder with the building tiles made by wallroofer. They replace the buildings in tiles_dir.
 ## Clear this to see the buildings of tiles_dir.
 @export var buildings_dir := "res://tiles_wallroofer/"
+## Folder with the road and terrain tiles made by roader. In the tiles it has, they replace the roads and
+## the terrain of tiles_dir. Clear this to see the roads and terrain of tiles_dir everywhere.
+@export var roads_dir := "res://tiles_roader/"
 @export var focus: Node3D
 @export var unload_margin := 150.0
 @export var update_interval := 0.25
@@ -15,12 +18,12 @@ extends Node3D
 
 ## How far each class is loaded (metres) when the camera is near the ground, where trees and buildings block the view.
 @export var radius_low := {
-	"terrain": 600.0, "water": 1500.0, "paved": 500.0, "unpaved": 400.0,
+	"terrain": 600.0, "water": 1500.0, "paved": 500.0, "unpaved": 400.0, "structures": 400.0,
 	"buildings": 600.0, "furniture": 150.0, "trees": 350.0, "forest": 300.0,
 }
 ## The same when the camera is high up. Distances between low_height and high_height change gradually.
 @export var radius_high := {
-	"terrain": 4000.0, "water": 4000.0, "paved": 1500.0, "unpaved": 1200.0,
+	"terrain": 4000.0, "water": 4000.0, "paved": 1500.0, "unpaved": 1200.0, "structures": 1200.0,
 	"buildings": 3000.0, "furniture": 150.0, "trees": 1000.0, "forest": 800.0,
 }
 ## Camera height above ground_level (metres) up to which radius_low is used.
@@ -95,6 +98,7 @@ func _ready() -> void:
 	_manifest = JSON.parse_string(f.get_as_text())
 	_tile_size = _manifest["tile_size"]
 	_use_wallroofer_buildings()
+	_use_roader_roads()
 	_overrides = {
 		"terrain": terrain_material, "paved": paved_material,
 		"unpaved": unpaved_material, "water": water_material,
@@ -106,16 +110,8 @@ func _ready() -> void:
 func _use_wallroofer_buildings() -> void:
 	if buildings_dir == "":
 		return
-	var f := FileAccess.open(buildings_dir.path_join("manifest.json"), FileAccess.READ)
-	if f == null:
-		push_warning("No manifest.json in %s, showing the buildings of %s" % [buildings_dir, tiles_dir])
-		return
-	var other: Variant = JSON.parse_string(f.get_as_text())
-	if typeof(other) != TYPE_DICTIONARY or not (other as Dictionary).has("tiles"):
-		push_error("Invalid manifest.json in " + buildings_dir)
-		return
-	if not _same_grid(other):
-		push_error("The tiles in %s were made for another tile grid than %s, their buildings are not used" % [buildings_dir, tiles_dir])
+	var other := _read_other_manifest(buildings_dir)
+	if other.is_empty():
 		return
 	var tiles: Dictionary = _manifest["tiles"]
 	for key in tiles:
@@ -135,6 +131,42 @@ func _use_wallroofer_buildings() -> void:
 		var group: Dictionary = other["swaps"][scan]["buildings"].duplicate()
 		group["file"] = buildings_dir.path_join(group["file"])
 		swaps.get_or_add(scan, {})["buildings"] = group
+
+## Swaps the roads and the terrain for the ones in roads_dir. They belong together, because roader cuts the
+## terrain along its own roads, so a tile gets all of them or none.
+func _use_roader_roads() -> void:
+	if roads_dir == "":
+		return
+	var other := _read_other_manifest(roads_dir)
+	if other.is_empty():
+		return
+	var tiles: Dictionary = _manifest["tiles"]
+	for key in other["tiles"]:
+		var from: Dictionary = other["tiles"][key]
+		var tile: Dictionary = tiles.get_or_add(key, {"pos": from["pos"], "files": {}})
+		var bounds: Dictionary = tile.get_or_add("bounds", {})
+		for cls in ["terrain", "paved", "unpaved", "structures"]:
+			tile["files"].erase(cls)
+			bounds.erase(cls)
+			if from["files"].has(cls):
+				tile["files"][cls] = roads_dir.path_join(from["files"][cls])
+				if from.get("bounds", {}).has(cls):
+					bounds[cls] = from["bounds"][cls]
+
+## The manifest of another tile folder, or an empty dictionary if it can't be used with tiles_dir.
+func _read_other_manifest(dir: String) -> Dictionary:
+	var f := FileAccess.open(dir.path_join("manifest.json"), FileAccess.READ)
+	if f == null:
+		push_warning("No manifest.json in %s, showing the tiles of %s" % [dir, tiles_dir])
+		return {}
+	var other: Variant = JSON.parse_string(f.get_as_text())
+	if typeof(other) != TYPE_DICTIONARY or not (other as Dictionary).has("tiles"):
+		push_error("Invalid manifest.json in " + dir)
+		return {}
+	if not _same_grid(other):
+		push_error("The tiles in %s were made for another tile grid than %s, they are not used" % [dir, tiles_dir])
+		return {}
+	return other
 
 func _same_grid(other: Dictionary) -> bool:
 	if not is_equal_approx(float(other.get("tile_size", 0.0)), _tile_size):
