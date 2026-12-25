@@ -7,6 +7,12 @@ extends Node3D
 ## Folder with the road and terrain tiles made by roader. In the tiles it has, they replace the roads and
 ## the terrain of tiles_dir. Clear this to see the roads and terrain of tiles_dir everywhere.
 @export var roads_dir := "res://tiles_roader/"
+## Folder with the plants, ground, water and sports fields made by landcoverer. In the tiles it has, they are shown
+## instead of the trees, forest, water and ground colours of tiles_dir. Clear this to leave landcoverer out.
+@export var landcover_dir := "res://tiles_landcoverer/"
+## Show landcoverer's plants and ground (true) or the old ones of tiles_dir (false). The toggle key changes this while running.
+@export var use_landcover := true
+@export var landcover_toggle_key := KEY_V
 @export var focus: Node3D
 @export var unload_margin := 150.0
 @export var update_interval := 0.25
@@ -20,11 +26,13 @@ extends Node3D
 @export var radius_low := {
 	"terrain": 600.0, "water": 1500.0, "paved": 500.0, "unpaved": 400.0, "structures": 400.0,
 	"buildings": 600.0, "furniture": 150.0, "trees": 350.0, "forest": 300.0,
+	"undergrowth": 180.0, "landcover": 600.0,
 }
 ## The same when the camera is high up. Distances between low_height and high_height change gradually.
 @export var radius_high := {
 	"terrain": 4000.0, "water": 4000.0, "paved": 1500.0, "unpaved": 1200.0, "structures": 1200.0,
 	"buildings": 3000.0, "furniture": 150.0, "trees": 1000.0, "forest": 800.0,
+	"undergrowth": 400.0, "landcover": 2500.0,
 }
 ## Camera height above ground_level (metres) up to which radius_low is used.
 @export var low_height := 15.0
@@ -59,6 +67,11 @@ extends Node3D
 @export var paved_material: Material
 @export var unpaved_material: Material
 @export var water_material: Material
+## The ground of the tiles made by landcoverer. Put your own textures in its slots tex_5 to tex_10; a slot that is
+## empty gets landcoverer's texture.
+@export var landcover_terrain_material: ShaderMaterial = preload("res://shaders/terrain_landcover_material.tres")
+## The water of the tiles made by landcoverer. Empty = the material in its files.
+@export var landcover_water_material: Material
 
 @export_group("Instanced classes (trees, furniture)")
 @export var cast_shadows := false
@@ -81,6 +94,8 @@ var _failed := {}       # "key|class" -> true, never retried until the game rest
 var _cull_since := {}   # "key|class" -> time (ms) when it stopped being wanted
 var _swap_scan := {}    # swap group id -> scan id
 var _overrides := {}
+var _landcover_tiles := {}  # tile key -> {"old": files, "new": files, "old_bounds", "new_bounds"}
+var _landcover_swaps := {}  # scan id -> {"old": groups, "new": groups}
 var _species_meshes := {}   # species name -> Mesh
 var _zoom_scale := 1.0
 var _stat_in_view := 0
@@ -104,6 +119,7 @@ func _ready() -> void:
 		"unpaved": unpaved_material, "water": water_material,
 	}
 	_load_species()
+	_read_landcover()
 	_t = update_interval   # run the first update immediately
 
 ## Swaps the buildings in the manifest for the ones in buildings_dir. Its files get their full path.
@@ -153,6 +169,121 @@ func _use_roader_roads() -> void:
 				if from.get("bounds", {}).has(cls):
 					bounds[cls] = from["bounds"][cls]
 
+const LANDCOVER_CLASSES: Array[String] = ["trees", "forest", "undergrowth", "landcover", "water"]
+
+## Reads landcoverer's tiles beside the old ones, so that show_landcover can change between them.
+func _read_landcover() -> void:
+	if landcover_dir == "":
+		return
+	var other := _read_other_manifest(landcover_dir)
+	if other.is_empty():
+		return
+	var names: Dictionary = other.get("species", {})
+	for sp in names:
+		names[sp] = _in_folder(landcover_dir, names[sp])
+	_load_meshes(names)
+	var tiles: Dictionary = _manifest["tiles"]
+	for key in other["tiles"]:
+		var from: Dictionary = other["tiles"][key]
+		var tile: Dictionary = tiles.get_or_add(key, {"pos": from["pos"], "files": {}})
+		var both := {"old": {}, "new": {}, "old_bounds": {}, "new_bounds": {}}
+		for cls in LANDCOVER_CLASSES:
+			if tile["files"].has(cls):
+				both["old"][cls] = tile["files"][cls]
+				if tile.get("bounds", {}).has(cls):
+					both["old_bounds"][cls] = tile["bounds"][cls]
+			if from["files"].has(cls):
+				both["new"][cls] = _in_folder(landcover_dir, from["files"][cls])
+				if from.get("bounds", {}).has(cls):
+					both["new_bounds"][cls] = from["bounds"][cls]
+		_landcover_tiles[key] = both
+	var swaps: Dictionary = _manifest.get_or_add("swaps", {})
+	var new_swaps: Dictionary = other.get("swaps", {})
+	for scan in new_swaps:
+		var both := {"old": {}, "new": {}}
+		for cls in LANDCOVER_CLASSES:
+			if swaps.get(scan, {}).has(cls):
+				both["old"][cls] = swaps[scan][cls]
+			if new_swaps[scan].has(cls):
+				var group: Dictionary = new_swaps[scan][cls].duplicate()
+				group["file"] = _in_folder(landcover_dir, group["file"])
+				both["new"][cls] = group
+		_landcover_swaps[scan] = both
+	_prepare_landcover_ground(other.get("ground", {}))
+	show_landcover(use_landcover)
+
+func _in_folder(dir: String, file: String) -> String:
+	return file if file.begins_with("res://") else dir.path_join(file)
+
+## Gives the ground material its map and fills the slots that have no texture.
+func _prepare_landcover_ground(ground: Dictionary) -> void:
+	if landcover_terrain_material == null or not ground.has("map"):
+		return
+	# read as it is, because Godot's import would compress the class numbers
+	var image := Image.new()
+	if image.load_png_from_buffer(FileAccess.get_file_as_bytes(_in_folder(landcover_dir, ground["map"]))) != OK:
+		push_warning("Cannot read the ground map in " + landcover_dir)
+		landcover_terrain_material = null
+		return
+	landcover_terrain_material.set_shader_parameter("class_map", ImageTexture.create_from_image(image))
+	landcover_terrain_material.set_shader_parameter("map_origin", Vector2(ground["origin"][0], ground["origin"][1]))
+	landcover_terrain_material.set_shader_parameter("map_size", Vector2(ground["size"][0], ground["size"][1]))
+	for slot in ground.get("textures", {}):
+		if landcover_terrain_material.get_shader_parameter("tex_" + slot) == null:
+			landcover_terrain_material.set_shader_parameter("tex_" + slot, load(_in_folder(landcover_dir, ground["textures"][slot])))
+
+## Changes between landcoverer's tiles and the old ones. Only the tiles that landcoverer has made change.
+func show_landcover(on: bool) -> void:
+	use_landcover = on
+	var side := "new" if on else "old"
+	var tiles: Dictionary = _manifest["tiles"]
+	for key in _landcover_tiles:
+		var both: Dictionary = _landcover_tiles[key]
+		var bounds: Dictionary = tiles[key].get_or_add("bounds", {})
+		for cls in LANDCOVER_CLASSES:
+			tiles[key]["files"].erase(cls)
+			bounds.erase(cls)
+			_forget(key + "|" + cls)
+		tiles[key]["files"].merge(both[side])
+		bounds.merge(both[side + "_bounds"])
+		var ground: Node = _loaded.get(key + "|terrain")
+		if ground != null:
+			_apply_material(ground, key + "|terrain")
+	for scan in _landcover_swaps:
+		var groups: Dictionary = _manifest["swaps"].get_or_add(scan, {})
+		for cls in LANDCOVER_CLASSES:
+			groups.erase(cls)
+			_forget("swap_" + String(scan) + "|" + cls)
+		groups.merge(_landcover_swaps[scan][side])
+	_t = update_interval
+
+func _forget(id: String) -> void:
+	if _loaded.has(id):
+		_loaded[id].queue_free()
+	for d: Dictionary in [_loaded, _pending, _failed, _cull_since, _swap_scan]:
+		d.erase(id)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo \
+			and (event as InputEventKey).keycode == landcover_toggle_key and not _landcover_tiles.is_empty():
+		show_landcover(not use_landcover)
+
+func _apply_material(node: Node, id: String) -> void:
+	var cls := id.get_slice("|", 1)
+	var mat: Material = _overrides.get(cls)
+	if use_landcover and _landcover_tiles.has(id.get_slice("|", 0)):
+		if cls == "terrain" and landcover_terrain_material != null:
+			mat = landcover_terrain_material
+		elif cls == "water":
+			mat = landcover_water_material
+	# Surfaces lie a few centimetres above the ground, so neither may be simplified for far away.
+	var exact: bool = _landcover_tiles.get(id.get_slice("|", 0), {}).get("new", {}).has("landcover") \
+			and cls in ["landcover", "terrain", "paved", "unpaved"]
+	for m in node.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).material_override = mat
+		if exact:
+			(m as MeshInstance3D).lod_bias = 128.0
+
 ## The manifest of another tile folder, or an empty dictionary if it can't be used with tiles_dir.
 func _read_other_manifest(dir: String) -> Dictionary:
 	var f := FileAccess.open(dir.path_join("manifest.json"), FileAccess.READ)
@@ -184,9 +315,17 @@ func _path(file: String) -> String:
 func _load_species() -> void:
 	var species: Dictionary = _manifest.get("species", {})
 	for sp in species:
+		species[sp] = _path(species[sp])
+	_load_meshes(species)
+
+## Loads the plant and furniture meshes that are not there yet. `species`: name -> path.
+func _load_meshes(species: Dictionary) -> void:
+	for sp in species:
+		if _species_meshes.has(sp):
+			continue
 		var mesh: Mesh = mesh_overrides.get(sp)
 		if mesh == null:
-			var path: String = tiles_dir + String(species[sp])
+			var path: String = species[sp]
 			var scene := load(path) as PackedScene
 			if scene == null:
 				push_warning("Species file could not be loaded: " + path)
@@ -201,8 +340,23 @@ func _load_species() -> void:
 			continue
 		if foliage_alpha_scissor:
 			_apply_cutout(mesh)
+		if landcover_dir != "" and String(species[sp]).begins_with(landcover_dir):
+			mesh = _without_lods(mesh)
 		_species_meshes[sp] = mesh
 	print("Instanced species (%d): %s" % [_species_meshes.size(), ", ".join(PackedStringArray(_species_meshes.keys()))])
+
+## Godot's import makes simpler versions of a mesh for far away. For plants made of a few leaf cards they lose most of the leaves.
+func _without_lods(mesh: Mesh) -> Mesh:
+	var triangles := 0
+	for i in mesh.get_surface_count():
+		triangles += int((mesh as ArrayMesh).surface_get_array_index_len(i) / 3.0) if mesh is ArrayMesh else 100000
+	if triangles > 2500:
+		return mesh
+	var out := ArrayMesh.new()
+	for i in mesh.get_surface_count():
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(i))
+		out.surface_set_material(i, mesh.surface_get_material(i))
+	return out
 
 func _apply_cutout(mesh: Mesh) -> void:
 	var am := mesh as ArrayMesh
@@ -385,10 +539,7 @@ func _poll_pending() -> void:
 			var scene := ResourceLoader.load_threaded_get(path) as PackedScene
 			var node := scene.instantiate() as Node3D
 			node.position = Vector3(pos[0], pos[1], pos[2])
-			var mat: Material = _overrides.get(id.get_slice("|", 1))
-			if mat:
-				for m in node.find_children("*", "MeshInstance3D", true, false):
-					(m as MeshInstance3D).material_override = mat
+			_apply_material(node, id)
 			add_child(node)
 			_loaded[id] = node
 			_pending.erase(id)
