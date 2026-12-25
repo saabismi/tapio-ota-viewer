@@ -1,12 +1,15 @@
 extends Node3D
 
 @export var tiles_dir := "res://tiles/"
+
 ## Folder with the building tiles made by wallroofer. They replace the buildings in tiles_dir.
 ## Clear this to see the buildings of tiles_dir.
 @export var buildings_dir := "res://tiles_wallroofer/"
+
 ## Folder with the road and terrain tiles made by roader. In the tiles it has, they replace the roads and
 ## the terrain of tiles_dir. Clear this to see the roads and terrain of tiles_dir everywhere.
 @export var roads_dir := "res://tiles_roader/"
+
 ## Folder with the plants, ground, water and sports fields made by landcoverer. In the tiles it has, they are shown
 ## instead of the trees, forest, water and ground colours of tiles_dir. Clear this to leave landcoverer out.
 @export var landcover_dir := "res://tiles_landcoverer/"
