@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/terrain_landcover.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" uid="uid://djk4bwone02lm" path="res://textures/lehtimetsapohja_aarnis.png" id="2_map"]
+[ext_resource type="Texture2D" uid="uid://cb310np6vpdfu" path="res://textures/havumetsanpohja_aarnis.png" id="3_map"]
+[ext_resource type="Texture2D" uid="uid://b0q6adce5h6xx" path="res://textures/soranurmi_aarnis.png" id="4_map"]
+[ext_resource type="Texture2D" uid="uid://567p22f5u301" path="res://textures/nurmikko_aarnis.png" id="5_map"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/tex_1 = ExtResource("2_map")
+shader_parameter/tex_2 = ExtResource("3_map")
+shader_parameter/tex_3 = ExtResource("4_map")
+shader_parameter/tex_4 = ExtResource("5_map")
+shader_parameter/tex_scale_m = 3.0
+shader_parameter/blend_pixels = 2.5
+shader_parameter/blend_detail = 0.6

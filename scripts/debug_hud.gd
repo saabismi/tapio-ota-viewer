@@ -97,6 +97,9 @@ func _build_text() -> String:
 			for l in model_placer.call("status_lines", p):
 				lines.append(l)
 	if tile_streamer != null:
+		var made: Variant = tile_streamer.get("_landcover_tiles")
+		if made != null and not (made as Dictionary).is_empty():
+			lines.append("plants and ground: %s   (V changes)" % ("landcoverer" if tile_streamer.get("use_landcover") else "old"))
 		var tl: Variant = tile_streamer.get("_loaded")
 		var tp: Variant = tile_streamer.get("_pending")
 		var tf: Variant = tile_streamer.get("_failed")
