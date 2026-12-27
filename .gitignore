@@ -19,3 +19,5 @@ mono_crash.*.json
 textures/
 tiles*/
 models/*
+
+/builds/

@@ -73,6 +73,8 @@ focus = NodePath("../Camera3D")
 script = ExtResource("9_car")
 camera = NodePath("../Camera3D")
 tile_streamer = NodePath("../Tiles")
+max_cornering = 15.0
+steer_rate = 70.0
 
 [node name="DebugHUD" type="CanvasLayer" parent="." unique_id=472330689 node_paths=PackedStringArray("camera", "tile_streamer", "model_placer", "car")]
 script = ExtResource("7_272bh")

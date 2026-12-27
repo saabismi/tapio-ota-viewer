@@ -11,9 +11,12 @@ config_version=5
 [application]
 
 config/name="Tapio-ota_viewer"
+config/description="Tapiola and Otaniemi in the early 2000s. Buildings, roads, terrain, vegetation, etc. are generated from geospatial data, aerial ortho and oblique images and some pictures, etc.
+You can fly using freecam or drive around in a fictional Saab car model."
+config/version="0.1"
 run/main_scene="uid://do8e0w8porj0c"
 config/features=PackedStringArray("4.7", "Forward Plus")
-config/icon="res://icon.svg"
+config/icon="uid://clki0iqujl7w4"
 
 [display]
 
