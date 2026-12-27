@@ -34,8 +34,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	var dir := Vector3.ZERO
-	if Input.is_key_pressed(KEY_W): dir -= transform.basis.z
-	if Input.is_key_pressed(KEY_S): dir += transform.basis.z
+	# W and S move level whichever way the camera looks up or down; only E and Q change the height
+	var forward := Vector3.UP.cross(transform.basis.x)
+	if Input.is_key_pressed(KEY_W): dir += forward
+	if Input.is_key_pressed(KEY_S): dir -= forward
 	if Input.is_key_pressed(KEY_A): dir -= transform.basis.x
 	if Input.is_key_pressed(KEY_D): dir += transform.basis.x
 	if Input.is_key_pressed(KEY_E): dir.y += 1.0
