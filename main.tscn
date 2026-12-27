@@ -8,6 +8,7 @@
 [ext_resource type="Script" uid="uid://biuu0jmdcwwhj" path="res://scripts/model_placer.gd" id="6_7mycd"]
 [ext_resource type="Script" uid="uid://cffxgxsolf4m" path="res://scripts/debug_hud.gd" id="7_272bh"]
 [ext_resource type="Texture2D" uid="uid://dl6fumgmhenwu" path="res://textures/0000.png" id="8_water"]
+[ext_resource type="Script" uid="uid://c7b3cj1nr3l5o" path="res://scripts/drivable_car.gd" id="9_car"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_lquwl"]
 
@@ -68,8 +69,14 @@ script = ExtResource("3_h2yge")
 script = ExtResource("6_7mycd")
 focus = NodePath("../Camera3D")
 
-[node name="DebugHUD" type="CanvasLayer" parent="." unique_id=472330689 node_paths=PackedStringArray("camera", "tile_streamer", "model_placer")]
+[node name="Car" type="Node3D" parent="." unique_id=731904562 node_paths=PackedStringArray("camera", "tile_streamer")]
+script = ExtResource("9_car")
+camera = NodePath("../Camera3D")
+tile_streamer = NodePath("../Tiles")
+
+[node name="DebugHUD" type="CanvasLayer" parent="." unique_id=472330689 node_paths=PackedStringArray("camera", "tile_streamer", "model_placer", "car")]
 script = ExtResource("7_272bh")
 camera = NodePath("../Camera3D")
 tile_streamer = NodePath("../Tiles")
 model_placer = NodePath("../Models")
+car = NodePath("../Car")

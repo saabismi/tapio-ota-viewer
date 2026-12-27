@@ -106,6 +106,7 @@ var _overrides := {}
 var _layer_tiles := {}  # layer -> tile key -> {"old": files, "new": files, "old_bounds", "new_bounds"}
 var _layer_swaps := {}  # layer -> scan id -> {"old": groups, "new": groups}
 var _species_meshes := {}   # species name -> Mesh
+var _ground := {}       # "key|class" -> {"node", "meshes": [[TriangleMesh, world -> mesh transform], ...]}
 var _zoom_scale := 1.0
 var _stat_in_view := 0
 var _stat_total := 0
@@ -265,7 +266,7 @@ func _prepare_landcover_ground(ground: Dictionary) -> void:
 func _forget(id: String) -> void:
 	if _loaded.has(id):
 		_loaded[id].queue_free()
-	for d: Dictionary in [_loaded, _pending, _failed, _cull_since, _swap_scan]:
+	for d: Dictionary in [_loaded, _pending, _failed, _cull_since, _swap_scan, _ground]:
 		d.erase(id)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -456,6 +457,7 @@ func _consider(id: String, d: float, r: float, vis: bool, path: String, pos: Arr
 			_loaded[id].queue_free()
 			_loaded.erase(id)
 			_cull_since.erase(id)
+			_ground.erase(id)
 
 func _update_tiles() -> void:
 	var p := focus.global_position
@@ -559,6 +561,55 @@ func _poll_pending() -> void:
 			_failed[id] = true
 			push_warning("Failed to load " + path)
 			_pending.erase(id)
+
+## The classes one can drive on.
+const GROUND_CLASSES := ["terrain", "paved", "unpaved", "structures"]
+
+## Height of the loaded ground or road at p: the first surface below p, looking from a little above it, so that a car
+## can be both on a bridge and under it. If there is nothing below, the nearest surface above. NAN if none is loaded.
+func ground_height(p: Vector3, step := 1.5) -> float:
+	var top := p + Vector3(0.0, step, 0.0)
+	var below := NAN
+	var above := NAN
+	var key := _ground_tile(p)
+	for cls in GROUND_CLASSES:
+		for part in _ground_meshes(key + "|" + cls):
+			var y := _first_hit(part, top, top + Vector3(0.0, -3000.0, 0.0))
+			if not is_nan(y):
+				below = y if is_nan(below) else maxf(below, y)
+				continue
+			y = _first_hit(part, top, top + Vector3(0.0, 300.0, 0.0))
+			if not is_nan(y):
+				above = y if is_nan(above) else minf(above, y)
+	return above if is_nan(below) else below
+
+## The key of the tile at p.
+func _ground_tile(p: Vector3) -> String:
+	var world: Array = _manifest.get("world_origin", [0.0, 0.0])
+	var grid: Array = _manifest.get("grid_origin", [0.0, 0.0])
+	return "%d_%d" % [floori((p.x + world[0] - grid[0]) / _tile_size), floori((-p.z + world[1] - grid[1]) / _tile_size)]
+
+func _first_hit(part: Array, from: Vector3, to: Vector3) -> float:
+	var to_mesh: Transform3D = part[1]
+	var hit: Dictionary = (part[0] as TriangleMesh).intersect_segment(to_mesh * from, to_mesh * to)
+	return NAN if hit.is_empty() else (to_mesh.affine_inverse() * (hit["position"] as Vector3)).y
+
+## The triangles of one loaded tile, made when they are first needed.
+func _ground_meshes(id: String) -> Array:
+	var node: Node3D = _loaded.get(id)
+	if node == null or not node.is_inside_tree():
+		_ground.erase(id)
+		return []
+	var known: Dictionary = _ground.get(id, {})
+	if known.get("node", 0) == node.get_instance_id():
+		return known["meshes"]
+	var meshes := []
+	for m: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		var triangles := m.mesh.generate_triangle_mesh() if m.mesh != null else null
+		if triangles != null:
+			meshes.append([triangles, m.global_transform.affine_inverse()])
+	_ground[id] = {"node": node.get_instance_id(), "meshes": meshes}
+	return meshes
 
 func _build_instanced_tile(id: String, path: String, pos: Array) -> Node3D:
 	var f := FileAccess.open(path, FileAccess.READ)

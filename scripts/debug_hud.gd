@@ -4,6 +4,7 @@ extends CanvasLayer
 @export var camera: Node3D
 @export var tile_streamer: Node
 @export var model_placer: Node
+@export var car: Node
 @export var tiles_dir := "res://tiles/"
 @export var update_interval := 0.1
 @export var visible_at_start := true
@@ -113,5 +114,7 @@ func _build_text() -> String:
 	var prims := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 	var vram := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)
 	lines.append("draw calls %d   triangles %.2f M   video memory %.0f MB" % [draws, float(prims) / 1.0e6, float(vram) / 1048576.0])
+	if car != null and car.has_method("status_line"):
+		lines.append(car.call("status_line"))
 	lines.append("F3 hud   PgUp/PgDn FOV   G next scan   T true/fitted   M markers   R reload models.json")
 	return "\n".join(lines)
