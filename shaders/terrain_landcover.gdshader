@@ -1,9 +1,9 @@
 shader_type spatial;
 
-// The ground of the tiles made by landcoverer. Same look and blending as terrain.gdshader, but with ten slots, and the
+// The ground of the tiles made by landcoverer. Same look and blending as terrain.gdshader, but with eleven slots, and the
 // map is placed by world coordinates instead of the tile's UVs. tile_streamer.gd sets the map, its place and size, and
-// fills the slots 5 to 10 that are left empty in the material with landcoverer's own textures.
-/** Pixel value 1..10 is the slot. */
+// fills the slots 5 to 11 that are left empty in the material with landcoverer's own textures.
+/** Pixel value 1..11 is the slot. */
 uniform sampler2D class_map : filter_nearest, repeat_disable;
 /** World x and z of the map's north-west corner, and its size in metres. */
 uniform vec2 map_origin = vec2(0.0);
@@ -18,6 +18,7 @@ uniform sampler2D tex_7 : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D tex_8 : source_color, filter_linear_mipmap_anisotropic, repeat_enable; // sand
 uniform sampler2D tex_9 : source_color, filter_linear_mipmap_anisotropic, repeat_enable; // reed bed
 uniform sampler2D tex_10 : source_color, filter_linear_mipmap_anisotropic, repeat_enable; // garden soil
+uniform sampler2D tex_11 : source_color, filter_linear_mipmap_anisotropic, repeat_enable; // marsh
 uniform float tex_scale_m = 3.0;   // metres per texture repeat
 /** How far the materials blend into each other, in pixels of the map. */
 uniform float blend_pixels : hint_range(0.5, 3.0) = 2.5;
@@ -46,8 +47,8 @@ void add(sampler2D tex, float share, vec2 t, vec2 dx, vec2 dy, inout vec3 colour
 
 void fragment() {
 	// Share of each slot around the point: a smooth average of the 6 x 6 nearest map pixels.
-	float w[11];
-	for (int i = 0; i <= 10; i++) {
+	float w[12];
+	for (int i = 0; i <= 11; i++) {
 		w[i] = 0.0;
 	}
 	vec2 size = vec2(textureSize(class_map, 0));
@@ -64,7 +65,7 @@ void fragment() {
 			vec4 near = max(1.0 - (dx * dx + dy * dy) / (blend_pixels * blend_pixels), 0.0);
 			near *= near;
 			for (int k = 0; k < 4; k++) {
-				w[clamp(int(id[k]), 0, 10)] += near[k];
+				w[clamp(int(id[k]), 0, 11)] += near[k];
 			}
 		}
 	}
@@ -83,6 +84,7 @@ void fragment() {
 	add(tex_8, w[8], t, dx, dy, colour, total);
 	add(tex_9, w[9], t, dx, dy, colour, total);
 	add(tex_10, w[10], t, dx, dy, colour, total);
+	add(tex_11, w[11], t, dx, dy, colour, total);
 	ALBEDO = colour / max(total, 0.0001);
 	ROUGHNESS = 1.0;
 }
