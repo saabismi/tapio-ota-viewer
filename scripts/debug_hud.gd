@@ -116,5 +116,6 @@ func _build_text() -> String:
 	lines.append("draw calls %d   triangles %.2f M   video memory %.0f MB" % [draws, float(prims) / 1.0e6, float(vram) / 1048576.0])
 	if car != null and car.has_method("status_line"):
 		lines.append(car.call("status_line"))
+	lines.append("WASD move   E up   Q down   Shift faster   mouse wheel speed")
 	lines.append("F3 hud   PgUp/PgDn FOV   G next scan   T true/fitted   M markers   R reload models.json")
 	return "\n".join(lines)
